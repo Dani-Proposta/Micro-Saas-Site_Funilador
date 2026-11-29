@@ -18,7 +18,7 @@ import App from './App.tsx'
 import { BrowserRouter } from 'react-router';
 import './styles/ExpressivoDesktop.css';
 import './styles/ExpressivoMobile.css';
-
+import './index.css';
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
