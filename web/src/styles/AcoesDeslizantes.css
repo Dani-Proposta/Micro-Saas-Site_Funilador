@@ -1,0 +1,5 @@
+.funilador-swipe-row { display:grid; grid-template-columns:minmax(0,1fr) 36px; align-items:center; gap:4px; min-width:0; }
+.funilador-swipe-conteudo { min-width:0; touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none; }
+.funilador-swipe-conteudo > .mantine-NavLink-root { min-width:0; }
+.funilador-swipe-actions { grid-column:1/-1; padding:6px; border-radius:var(--mantine-radius-md); background:var(--mantine-color-default-hover); }
+@media (pointer:coarse) { .funilador-swipe-expander { min-height:44px; } }

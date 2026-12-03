@@ -305,7 +305,7 @@ function CentralMensagens({foco, alternarFoco}: OpcoesChat) {
                                                     childrenOffset={12}
                                                 >
                                                     {cliente.conversas.map((conversa) => (
-                                                        <LinhaDeslizante key={conversa.id} abrir={()=>{setConversaId(conversa.id);setExpandidos(anteriores=>anteriores.includes(cliente.clienteId)?anteriores:[...anteriores,cliente.clienteId]);}}><NavLink
+                                                        <LinhaDeslizante key={conversa.id} acoes={conversa.tipo === "geral" ? [] : arquivadas ? [{rotulo:"Restaurar",executar:()=>setConversaArquivo({conversa,acao:"restaurar"})}] : [{rotulo:"Renomear",executar:()=>setConversaEdicao(conversa)},{rotulo:"Arquivar",executar:()=>setConversaArquivo({conversa,acao:"arquivar"})}]} abrir={()=>{setConversaId(conversa.id);setExpandidos(anteriores=>anteriores.includes(cliente.clienteId)?anteriores:[...anteriores,cliente.clienteId]);}}><NavLink
                                                             label={<Group justify="space-between" wrap="nowrap" gap={4}><Text title={conversa.titulo} className={classes.chatTitulo} size="sm" fw={conversa.naoLidas ? 700 : 400}>{conversa.titulo}</Text>{!!conversa.naoLidas && <Badge color="red" size="sm">{conversa.naoLidas}</Badge>}</Group>}
                                                             leftSection={<IconeChat nome={conversa.tipo}/>}
                                                             description={conversa.reabertura?.status === "pendente" ? `${tipoConversa[conversa.tipo].label} · Reabertura solicitada` : tipoConversa[conversa.tipo].label}

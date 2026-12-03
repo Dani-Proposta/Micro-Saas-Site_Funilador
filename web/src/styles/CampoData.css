@@ -56,3 +56,8 @@ html[data-funilador-movimento="reduzido"] .funilador-campo-data * { transition: 
 /* 06.5.3.5.2 — seletor mensal com a mesma identidade. */
 html[data-funilador-estilo="minimalista"] .funilador-campo-data .mantine-MonthPickerInput-input { border-radius: 6px; }
 .funilador-calendario--minimalista :is(.mantine-MonthPickerInput-monthsListControl, .mantine-MonthPickerInput-yearsListControl, .mantine-MonthPickerInput-calendarHeaderControl, .mantine-MonthPickerInput-calendarHeaderLevel) { border-radius: 4px; }
+
+/* Limita o popover desktop sem alterar a grade responsiva mobile. */
+@media (min-width: 48em) {
+    .funilador-calendario { max-width: min(340px, calc(100vw - 24px)); }
+}

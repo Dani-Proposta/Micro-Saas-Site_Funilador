@@ -530,6 +530,42 @@ function limparNotificacoes(lado: "admin" | "cliente") {
     };
 }
 
+function ocultarGrupoNotificacao(lado: "admin" | "cliente") {
+    return async (req: Request, res: Response) => {
+        const id = req.params.id;
+        if (typeof id !== "string" || !uuidConversa.test(id)) {res.status(400).json({erro:"Notificação inválida."});return;}
+        const clienteId = lado === "cliente" ? res.locals.cliente.id : null;
+        try {
+            const resultado = await pool.query(`
+                WITH autorizadas AS (
+                    SELECT n.* FROM notificacoes n WHERE n.publico = $1 AND ($2::uuid IS NULL OR n.cliente_id = $2)
+                ), ancora AS (
+                    SELECT * FROM autorizadas WHERE id = $4::uuid
+                ), gravadas AS (
+                    INSERT INTO notificacoes_leituras (notificacao_id, usuario_id, ocultada_em)
+                    SELECT n.id, $3, clock_timestamp() FROM autorizadas n
+                    WHERE EXISTS (
+                        SELECT 1 FROM ancora a WHERE n.id = a.id OR (
+                            funilador_grupo_notificacao(n.tipo, n.referencia_id, n.id, n.titulo, n.cliente_id) =
+                            funilador_grupo_notificacao(a.tipo, a.referencia_id, a.id, a.titulo, a.cliente_id)
+                            AND (n.criada_em, n.id) <= (a.criada_em, a.id)
+                        )
+                    ) ON CONFLICT (notificacao_id, usuario_id) DO UPDATE
+                        SET ocultada_em = EXCLUDED.ocultada_em
+                        WHERE notificacoes_leituras.ocultada_em IS NULL
+                    RETURNING notificacao_id
+                )
+                SELECT EXISTS (SELECT 1 FROM ancora) AS encontrada, (SELECT COUNT(*)::int FROM gravadas) AS ocultadas
+            `,[lado,clienteId,res.locals.usuarioId,id]);
+            if (!resultado.rows[0].encontrada) {res.status(404).json({erro:"Notificação não encontrada."});return;}
+            res.json({ocultadas:resultado.rows[0].ocultadas});
+        } catch (erro) {
+            console.error("Erro ao ocultar notificação:",erro);
+            res.status(500).json({erro:"Não foi possível dispensar a notificação."});
+        }
+    };
+}
+
 function lerNotificacoes(lado: "admin" | "cliente") {
     return async (req: Request, res: Response) => {
         const {id, todas} = req.body ?? {};
@@ -3549,6 +3585,8 @@ app.delete("/api/notificacoes", limparNotificacoes("admin"));
 
 //cliente: limpar notificações
 app.delete("/api/me/notificacoes", limparNotificacoes("cliente"));
+app.delete("/api/notificacoes/:id", ocultarGrupoNotificacao("admin"));
+app.delete("/api/me/notificacoes/:id", ocultarGrupoNotificacao("cliente"));
 
 // Respostas de erro do parser e erros inesperados sem stack ou corpo recebido.
 app.use("/api", (erro: unknown, _req: Request, res: Response, next: NextFunction) => {
