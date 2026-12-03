@@ -1,5 +1,9 @@
 //precisa pra se quer existir
 import express from "express";
+import { existsSync } from "node:fs";
+import { isIP } from "node:net";
+import { extname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import type { PoolClient } from "pg";
 
@@ -21,7 +25,7 @@ import type { Cliente } from "./cliente.ts";
 
 import { auth } from "./auth.ts";
 import { criarRotasPush } from "./lib/rotas-push.ts";
-import { iniciarProcessamentoPush } from "./lib/processar-push.ts";
+import { iniciarProcessamentoPush, solicitarProcessamentoPush } from "./lib/processar-push.ts";
 
 import { error } from "node:console";
 
@@ -35,12 +39,28 @@ app.use("/api", (_req, res, next) => {
     next();
 });
 
+// No ingress público do Northflank este cabeçalho é sobrescrito pelo proxy.
+// Não habilitar trust proxy globalmente: X-Forwarded-For pode conter dados do cliente.
+// Este modo de produção pressupõe acesso externo apenas pelo ingress público.
+app.use("/api", (req, res, next) => {
+    if (process.env.NODE_ENV === "production") {
+        const ip = req.get("x-envoy-external-address")?.trim();
+        if (!ip || !isIP(ip)) {
+            res.status(403).json({erro: "Origem de rede não autorizada"}); return;
+        }
+        res.locals.ipCliente = ip;
+    } else {
+        res.locals.ipCliente = req.ip ?? "local";
+    }
+    next();
+});
+
 // Proteção de origem para métodos que podem alterar estado, antes das rotas.
 app.use("/api", (req, res, next) => {
     if (["GET", "HEAD", "OPTIONS"].includes(req.method)) {next(); return;}
     const origem = req.get("origin");
     const origens = Array.isArray(auth.options.trustedOrigins) ? auth.options.trustedOrigins : [];
-    const permitidas = [auth.options.baseURL, ...origens, process.env.BETTER_AUTH_URL]
+    const permitidas = [auth.options.baseURL, ...origens, ...(process.env.NODE_ENV === "production" ? [] : [process.env.BETTER_AUTH_URL])]
         .filter((v): v is string => typeof v === "string")
         .map(v => new URL(v).origin);
     if (!origem || !permitidas.includes(origem) || req.get("sec-fetch-site") === "cross-site") {
@@ -49,8 +69,29 @@ app.use("/api", (req, res, next) => {
     next();
 });
 
+// Os eventos de notificação são gerados por escritas da aplicação e seus
+// gatilhos SQL. Agendar depois da resposta de sucesso (transações concluídas).
+app.use("/api", (req, res, next) => {
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
+        const caminho = req.path;
+        // Leituras, preferências, autenticação e inscrição Push não criam eventos.
+        const ignora = /(?:^|\/)leituras\/?$/.test(caminho) ||
+            /^\/(?:auth|conta|notificacoes|me\/notificacoes)(?:\/|$)/.test(caminho);
+        if (!ignora) {
+            res.once("finish", () => {
+                const conviteAceito = req.method === "POST" && /^\/convite\/[^/]+\/aceitar\/?$/.test(caminho);
+                if (res.statusCode >= 200 && res.statusCode < 300 &&
+                    (typeof res.locals.usuarioId === "string" || conviteAceito)) {
+                    solicitarProcessamentoPush();
+                }
+            });
+        }
+    }
+    next();
+});
+
 // Limites por IP para endpoints públicos, antes de autenticação e parsing.
-// Não confiar em X-Forwarded-For sem configurar o proxy de produção.
+// Usar o IP validado pelo middleware de ingresso acima.
 app.use("/api", (req, res, next) => {
     const caminho = req.path.replace(/\/+$/, "").toLowerCase();
     let categoria: string;
@@ -63,7 +104,7 @@ app.use("/api", (req, res, next) => {
         categoria = "aceite-convite"; limite = 15;
     } else {next(); return;}
     try {
-        limitarAcesso(`${categoria}:${req.ip ?? "desconhecido"}`, limite);
+        limitarAcesso(`${categoria}:${res.locals.ipCliente}`, limite);
         next();
     } catch (erro) {
         if (erro instanceof ErroConversa && erro.status === 429) res.set("Retry-After", "600");
@@ -489,6 +530,42 @@ function limparNotificacoes(lado: "admin" | "cliente") {
     };
 }
 
+function ocultarGrupoNotificacao(lado: "admin" | "cliente") {
+    return async (req: Request, res: Response) => {
+        const id = req.params.id;
+        if (typeof id !== "string" || !uuidConversa.test(id)) {res.status(400).json({erro:"Notificação inválida."});return;}
+        const clienteId = lado === "cliente" ? res.locals.cliente.id : null;
+        try {
+            const resultado = await pool.query(`
+                WITH autorizadas AS (
+                    SELECT n.* FROM notificacoes n WHERE n.publico = $1 AND ($2::uuid IS NULL OR n.cliente_id = $2)
+                ), ancora AS (
+                    SELECT * FROM autorizadas WHERE id = $4::uuid
+                ), gravadas AS (
+                    INSERT INTO notificacoes_leituras (notificacao_id, usuario_id, ocultada_em)
+                    SELECT n.id, $3, clock_timestamp() FROM autorizadas n
+                    WHERE EXISTS (
+                        SELECT 1 FROM ancora a WHERE n.id = a.id OR (
+                            funilador_grupo_notificacao(n.tipo, n.referencia_id, n.id, n.titulo, n.cliente_id) =
+                            funilador_grupo_notificacao(a.tipo, a.referencia_id, a.id, a.titulo, a.cliente_id)
+                            AND (n.criada_em, n.id) <= (a.criada_em, a.id)
+                        )
+                    ) ON CONFLICT (notificacao_id, usuario_id) DO UPDATE
+                        SET ocultada_em = EXCLUDED.ocultada_em
+                        WHERE notificacoes_leituras.ocultada_em IS NULL
+                    RETURNING notificacao_id
+                )
+                SELECT EXISTS (SELECT 1 FROM ancora) AS encontrada, (SELECT COUNT(*)::int FROM gravadas) AS ocultadas
+            `,[lado,clienteId,res.locals.usuarioId,id]);
+            if (!resultado.rows[0].encontrada) {res.status(404).json({erro:"Notificação não encontrada."});return;}
+            res.json({ocultadas:resultado.rows[0].ocultadas});
+        } catch (erro) {
+            console.error("Erro ao ocultar notificação:",erro);
+            res.status(500).json({erro:"Não foi possível dispensar a notificação."});
+        }
+    };
+}
+
 function lerNotificacoes(lado: "admin" | "cliente") {
     return async (req: Request, res: Response) => {
         const {id, todas} = req.body ?? {};
@@ -794,7 +871,7 @@ function exigirJsonAcesso(req: Request) {
     if (!req.is("application/json")) throw new ErroConversa(415, "Envie dados em JSON");
     const origem = req.get("origin");
     const origens = Array.isArray(auth.options.trustedOrigins) ? auth.options.trustedOrigins : [];
-    const permitidas = [auth.options.baseURL, ...origens, process.env.BETTER_AUTH_URL].filter((v): v is string => typeof v === "string").map(v => new URL(v).origin);
+    const permitidas = [auth.options.baseURL, ...origens, ...(process.env.NODE_ENV === "production" ? [] : [process.env.BETTER_AUTH_URL])].filter((v): v is string => typeof v === "string").map(v => new URL(v).origin);
     if (req.get("sec-fetch-site") === "cross-site" || (origem && !permitidas.includes(origem))) throw new ErroConversa(403, "Origem não autorizada");
 }
 
@@ -2601,7 +2678,7 @@ app.post("/api/clientes/:id/acesso", async (req, res) => {
 app.post("/api/recuperacao", async (req, res) => {
     try {
         exigirJsonAcesso(req);
-        limitarAcesso(`publico:${req.ip ?? "local"}`, 30);
+        limitarAcesso(`publico:${res.locals.ipCliente}`, 30);
         const {token, senha} = req.body ?? {};
         if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token) || !senhaValida(senha)) throw new ErroConversa(400, "Código ou senha inválidos");
         const hash = hashRecuperacao(token);
@@ -3508,6 +3585,8 @@ app.delete("/api/notificacoes", limparNotificacoes("admin"));
 
 //cliente: limpar notificações
 app.delete("/api/me/notificacoes", limparNotificacoes("cliente"));
+app.delete("/api/notificacoes/:id", ocultarGrupoNotificacao("admin"));
+app.delete("/api/me/notificacoes/:id", ocultarGrupoNotificacao("cliente"));
 
 // Respostas de erro do parser e erros inesperados sem stack ou corpo recebido.
 app.use("/api", (erro: unknown, _req: Request, res: Response, next: NextFunction) => {
@@ -3526,8 +3605,43 @@ app.use("/api", (erro: unknown, _req: Request, res: Response, next: NextFunction
     res.status(500).json({erro: "Não foi possível concluir a operação"});
 });
 
-//acesso a API
-app.listen(3001, () => {
-    console.log("api disponivel na porta: http://localhost:3001");
+// O container serve o build estático do Vite e a API na mesma origem.
+const producao = process.env.NODE_ENV === "production";
+if (producao) {
+    const frontend = fileURLToPath(new URL("../../web/dist/", import.meta.url));
+    const index = join(frontend, "index.html");
+    if (!existsSync(index)) throw new Error("Build do frontend não encontrado");
+
+    // Verificação de vida do processo, sem acordar o banco de dados.
+    app.get("/healthz", (_req, res) => {
+        res.set("Cache-Control", "no-store").status(200).json({status: "ok"});
+    });
+    // Rotas inexistentes da API não podem receber o HTML da SPA.
+    app.use("/api", (_req, res) => {res.status(404).json({erro: "Rota indisponível"});});
+    app.use(express.static(frontend, {
+        index: false,
+        setHeaders(res) {
+            // Em especial, não manter index.html ou sw.js desatualizados.
+            res.setHeader("Cache-Control", "no-cache");
+            res.setHeader("X-Content-Type-Options", "nosniff");
+        },
+    }));
+    app.get(/.*/, (req, res, next) => {
+        if (extname(req.path) || /^\/(?:assets|brand)(?:\/|$)/i.test(req.path) || !req.accepts("html")) {
+            next(); return;
+        }
+        res.set("Cache-Control", "no-cache");
+        res.set("X-Content-Type-Options", "nosniff");
+        res.sendFile(index);
+    });
+}
+
+const porta = Number(process.env.PORT ?? (producao ? "3000" : "3001"));
+if (!Number.isInteger(porta) || porta < 1 || porta > 65535) throw new Error("PORT inválida");
+// Preservar a escuta local anterior, e expor o container na rede interna.
+const aoIniciar = () => {
+    console.log(`API disponível na porta ${porta}`);
     iniciarProcessamentoPush();
-});
+};
+if (producao) app.listen(porta, "0.0.0.0", aoIniciar);
+else app.listen(porta, aoIniciar);

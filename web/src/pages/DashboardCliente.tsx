@@ -27,7 +27,15 @@ export function DashboardCliente({cliente, mensagensNaoLidas = null}: {cliente: 
     const navigate = useNavigate();
     const moderno = useModerno();
     const expressivo = useExpressivo();
-    const [criterioSimples,setCriterioSimples] = useState("recente");
+    const chaveCriterio = `funilador:projeto-destaque:${cliente.id}`;
+    const [criterioSimples,setCriterioSimples] = useState(() => {
+        try { const v=localStorage.getItem(chaveCriterio); return v === "prazo" || v === "progresso" ? v : "recente"; } catch { return "recente"; }
+    });
+    function salvarCriterio(v: string) {
+        const criterio = v === "prazo" || v === "progresso" ? v : "recente";
+        setCriterioSimples(criterio);
+        try { localStorage.setItem(chaveCriterio,criterio); } catch { /* Preferência disponível apenas nesta visita. */ }
+    }
     const [pendenciasExpandidas,setPendenciasExpandidas] = useState<string|null>(null);
     const [repeticao,setRepeticao] = useState(0);
     const [atualizando,setAtualizando] = useState(false);
@@ -94,7 +102,7 @@ export function DashboardCliente({cliente, mensagensNaoLidas = null}: {cliente: 
         const atencao=projetoSimples ? resumirPendenciasProjeto(pendencias,projetoSimples.id) : null;
         return <Card withBorder padding="sm" radius="sm" style={atencao?.prioridade ? {borderColor:`var(--mantine-color-${atencao.prioridade}-6)`,borderInlineStartWidth:3} : undefined}><Stack gap="sm">
         <Group justify="space-between" wrap="wrap"><Title order={3}>Projeto em destaque</Title><Button variant="subtle" size="xs" onClick={()=>{atualizarProjetos();atualizarPendencias();}}>Atualizar</Button></Group>
-        <Select label="Critério do projeto em destaque" size="sm" style={{width:"100%",maxWidth:320,minWidth:0}} value={criterioSimples} allowDeselect={false} onChange={v=>setCriterioSimples(v??"recente")} data={[{value:"recente",label:"Último atualizado"},{value:"prazo",label:"Prazo mais próximo"},{value:"progresso",label:"Mais próximo de concluir (%)"}]}/>
+        <Select label="Critério do projeto em destaque" size="sm" style={{width:"100%",maxWidth:320,minWidth:0}} value={criterioSimples} allowDeselect={false} onChange={v=>salvarCriterio(v??"recente")} data={[{value:"recente",label:"Último atualizado"},{value:"prazo",label:"Prazo mais próximo"},{value:"progresso",label:"Mais próximo de concluir (%)"}]}/>
         {erroProjetos && <Alert color="red">Não foi possível atualizar os projetos.{todosProjetos && " Exibindo a última consulta."}</Alert>}
         {!todosProjetos && !erroProjetos && <Carregamento tipo="indicadores" texto="Carregando projetos..."/>}
         {todosProjetos && !projetoSimples && <Text size="sm" c="dimmed">Nenhum projeto com dados para este critério. Experimente outra opção.</Text>}
@@ -118,6 +126,6 @@ export function DashboardCliente({cliente, mensagensNaoLidas = null}: {cliente: 
     };
     return <Stack className={`${estrutura.dashboard} ${classes.pagina}`}>
         <Stack gap={4}><Title order={1} className={estrutura.heading}>Olá, {cliente.nome}!</Title><Text c="dimmed" size="sm">Acompanhe seus projetos e solicitações.</Text></Stack>
-        <PendenciasDashboard lado="cliente" compacto destaque={(pendencias, erroPendencias, atualizarPendencias) => <>{expressivo ? trajetoria : trajetoriaSimples}{moderno ? <ProjetoDestaqueCliente projetos={todosProjetos} erro={erroProjetos} pendencias={pendencias} erroPendencias={erroPendencias} onAtualizar={atualizarProjetos} onAtualizarPendencias={atualizarPendencias}/> : destaqueSimples(pendencias,erroPendencias,atualizarPendencias)}</>}/>
+        <PendenciasDashboard lado="cliente" compacto destaque={(pendencias, erroPendencias, atualizarPendencias) => <>{expressivo ? trajetoria : trajetoriaSimples}{moderno ? <ProjetoDestaqueCliente criterio={criterioSimples} onCriterio={salvarCriterio} projetos={todosProjetos} erro={erroProjetos} pendencias={pendencias} erroPendencias={erroPendencias} onAtualizar={atualizarProjetos} onAtualizarPendencias={atualizarPendencias}/> : destaqueSimples(pendencias,erroPendencias,atualizarPendencias)}</>}/>
     </Stack>;
 }

@@ -148,7 +148,7 @@ function PortalCliente() {
                 {cliente && (
                     <Suspense fallback={<Carregamento texto="Carregando página..."/>}>
                     <Routes>
-                        <Route index element={<DashboardCliente cliente={cliente} mensagensNaoLidas={mensagensNaoLidas}/>}/>
+                        <Route index element={<DashboardCliente key={cliente.id} cliente={cliente} mensagensNaoLidas={mensagensNaoLidas}/>}/>
                         <Route path="projetos" element={<MeusProjetos/>}/>
                         <Route path="solicitacoes" element={<MinhasSolicitacoes/>}/>
                         <Route path="mensagens" element={<MensagensCliente foco={foco} alternarFoco={() => setEstadoFoco({chave: local.key, ativo: !foco})}/>}/>

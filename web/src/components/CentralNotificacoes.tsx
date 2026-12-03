@@ -1,3 +1,4 @@
+import { LinhaDeslizante } from "./expressivo/LinhaDeslizante";
 import { apiFetch } from "../lib/api-fetch";
 import { detectarNovidades, detectarUrgencias, type ReferenciaAvisos } from "../lib/avisosRecebidos";
 import { toast } from "../lib/toasts";
@@ -221,6 +222,20 @@ export function CentralNotificacoes({lado}: {lado: "admin" | "cliente"}) {
         }
     }
 
+    async function dispensar(notificacao: Notificacao) {
+        if (bloqueio.current) return;
+        bloqueio.current=true; setOcupada(true); setErro(null); revisao.current++;
+        try {
+            const resposta=await apiFetch(`${prefixo}/${encodeURIComponent(notificacao.id)}`,{method:"DELETE"});
+            if(!resposta.ok) throw new Error("Não foi possível dispensar a notificação.");
+            revisao.current++;
+            ultimoPedido.current=-1;
+            if (!infinito && pagina>0 && resumo?.itens.length===1) setPagina(p=>p-1);
+            else atualizar();
+        } catch(e) {setErro(e instanceof Error?e.message:"Falha ao dispensar notificação.");}
+        finally {bloqueio.current=false;setOcupada(false);}
+    }
+
     async function marcar(notificacao?: Notificacao) {
         if (bloqueio.current) return;
         bloqueio.current = true;
@@ -324,7 +339,7 @@ export function CentralNotificacoes({lado}: {lado: "admin" | "cliente"}) {
                         <Text size="xs" c="dimmed" ta="center">{pagina === 0 && categoriasAtivas.length ? "As pendências ativas continuam acima." : "Novas notificações aparecerão aqui."}</Text>
                     </Stack> : <Text size="sm" c="dimmed">Nenhuma notificação nesta página.</Text>)}
                     {paginaAtual?.itens.map(n => (
-                        <EntradaNotificacao key={n.id} animar={expressivo&&!reduzirMovimento}><UnstyledButton disabled={ocupada} onClick={() => void marcar(n)} p="xs" w="100%" bg={n.quantidade ? "var(--mantine-color-default-hover)" : undefined} className={`${chat.evento} ${visual.evento}`} data-nova={n.quantidade > 0} data-importante={n.prioridade === "importante"} style={{cursor: ocupada ? "wait" : "pointer"}}>
+                        <EntradaNotificacao key={n.id} animar={expressivo&&!reduzirMovimento}><LinhaDeslizante abrir={()=>void marcar(n)} acao={()=>void dispensar(n)} rotulo="Dispensar" disabled={ocupada}><UnstyledButton disabled={ocupada} onClick={() => void marcar(n)} p="xs" w="100%" bg={n.quantidade ? "var(--mantine-color-default-hover)" : undefined} className={`${chat.evento} ${visual.evento}`} data-nova={n.quantidade > 0} data-importante={n.prioridade === "importante"} style={{cursor: ocupada ? "wait" : "pointer"}}>
                             <Group align="flex-start" justify="space-between" wrap="nowrap" gap="xs">
                                 {comIcones && <span className={visual.icone}><IconeNotificacao tipo={n.tipo} moderno={modernoDesktop}/></span>}
                                 <Box miw={0} flex={1}>
@@ -336,7 +351,7 @@ export function CentralNotificacoes({lado}: {lado: "admin" | "cliente"}) {
                                 {n.quantidade > 0 && (minimalista ? <span className={visual.naoLida} aria-label={`${n.quantidade} não lida(s)`}><i aria-hidden="true"/>{n.quantidade > 1 ? n.quantidade : "Nova"}</span> : <Badge color="red" size="sm">{n.quantidade > 1 || n.tipo === "mensagem" ? n.quantidade : "Nova"}</Badge>)}
                                 {modernoDesktop ? <IconChevronRight size={16} aria-hidden="true"/> : <Text c="dimmed" aria-hidden="true">›</Text>}
                             </Group>
-                        </UnstyledButton></EntradaNotificacao>
+                        </UnstyledButton></LinhaDeslizante></EntradaNotificacao>
                     ))}
                     </>}
                 </Stack></TransicaoConteudo>);

@@ -3,6 +3,7 @@ import chat from "../styles/Chat.module.css";
 import { motion } from "motion/react";
 import { useAparencia, useMovimentoReduzido, useExpressivo } from "../lib/contextoAparencia";
 import { IconSend } from "@tabler/icons-react";
+import { useMediaQuery } from "@mantine/hooks";
 import { IconeChat } from "./ElementosChat";
 import { Carregamento } from "./Carregamento";
 import classes from "../styles/Usabilidade.module.css";
@@ -91,6 +92,7 @@ export function HistoricoMensagens({conversaId, projetoId, arquivada = false, la
     const {aparencia} = useAparencia();
     const expressivo = useExpressivo();
     const enterParaEnviar = useEnterParaEnviar();
+    const dispositivoToque = useMediaQuery("(any-pointer: coarse)", false, {getInitialValueInEffect: false});
 
     const reduzir = useMovimentoReduzido();
     const moderno = aparencia.estilo === "moderno" || expressivo;
@@ -453,14 +455,20 @@ export function HistoricoMensagens({conversaId, projetoId, arquivada = false, la
 
         envioEmCurso.current = true;
         restaurarFocoMensagem.current = porEnter;
+        const mensagemEnviada = conteudo;
+        const liberarCompositor = dispositivoToque;
+        let enviado = false;
         setEnviando(true);
         setErroEnvio(null);
+        // No toque, não torne o campo readonly: o teclado pode ser fechado.
+        // O próximo rascunho pode ser escrito enquanto o envio é processado.
+        if (liberarCompositor) setConteudo("");
 
         try {
             const resposta = await apiFetch(endpoint, {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({conteudo}),
+                body: JSON.stringify({conteudo: mensagemEnviada}),
             });
 
             const dados = await resposta.json();
@@ -476,14 +484,18 @@ export function HistoricoMensagens({conversaId, projetoId, arquivada = false, la
                 throw new Error(dados.erro ?? "Não foi possível enviar a mensagem.");
             }
 
+            enviado = true;
             revisao.current++;
             mesclarPagina([dados], "envio");
-            setConteudo("");
+            if (!liberarCompositor) setConteudo("");
             atualizarMensagens();
 
         } catch (erroRecebido) {
             setErroEnvio(erroRecebido instanceof Error ? erroRecebido.message : "Falha ao enviar mensagem.");
         } finally {
+            if (liberarCompositor && !enviado) {
+                setConteudo(atual => atual ? `${mensagemEnviada}\n${atual}` : mensagemEnviada);
+            }
             envioEmCurso.current = false;
             setEnviando(false);
         }
@@ -554,7 +566,7 @@ export function HistoricoMensagens({conversaId, projetoId, arquivada = false, la
                     void enviarMensagem();
                 }}>
                     <Group align="flex-end" wrap="nowrap" gap={4} className={chat.compositor}>
-                        <Textarea ref={campoMensagemRef} flex={1} miw={0} aria-label="Mensagem" placeholder="Digite sua mensagem..." value={conteudo} onChange={evento => setConteudo(evento.currentTarget.value)} autosize minRows={1} maxRows={4} maxLength={5000} readOnly={enviando}
+                        <Textarea ref={campoMensagemRef} flex={1} miw={0} aria-label="Mensagem" placeholder="Digite sua mensagem..." value={conteudo} onChange={evento => setConteudo(evento.currentTarget.value)} autosize minRows={1} maxRows={4} maxLength={5000} readOnly={enviando && !dispositivoToque}
                             enterKeyHint={enterParaEnviar.ativo ? "send" : "enter"}
                             onKeyDown={evento => {
                                 const acao = acaoEnterChat(enterParaEnviar.ativo, evento, !somenteLeitura && !enviando && !carregando && !erro && !!conteudo.trim());
@@ -562,7 +574,11 @@ export function HistoricoMensagens({conversaId, projetoId, arquivada = false, la
                                 evento.preventDefault();
                                 if (acao === "enviar") void enviarMensagem(true);
                             }}/>
-                        <Button type="submit" className={expressivo ? "ex-enviar" : undefined} loading={enviando} disabled={carregando || !!erro || !conteudo.trim()}><span className={chat.enviarRotulo}>Enviar{moderno ? <motion.span className={chat.enviarIcone} whileHover={animar ? {x:3,y:-2} : undefined} transition={{type:"spring",stiffness:380,damping:20}}><IconSend size={17} stroke={1.8} aria-hidden="true"/></motion.span> : <svg className={chat.enviarIcone} width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg>}</span></Button>
+                        <Button type="submit" onPointerDown={evento => {
+                            if (evento.isPrimary && evento.pointerType !== "mouse" && document.activeElement === campoMensagemRef.current) evento.preventDefault();
+                        }} onMouseDown={evento => {
+                            if (dispositivoToque && document.activeElement === campoMensagemRef.current) evento.preventDefault();
+                        }} className={expressivo ? "ex-enviar" : undefined} loading={enviando} disabled={carregando || !!erro || !conteudo.trim()}><span className={chat.enviarRotulo}>Enviar{moderno ? <motion.span className={chat.enviarIcone} whileHover={animar ? {x:3,y:-2} : undefined} transition={{type:"spring",stiffness:380,damping:20}}><IconSend size={17} stroke={1.8} aria-hidden="true"/></motion.span> : <svg className={chat.enviarIcone} width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg>}</span></Button>
                     </Group>
                     <Group justify="space-between" align="center" gap={6} wrap="wrap" mt={6} px={2}>
                         <Switch size="sm" label="Enter para enviar" checked={enterParaEnviar.ativo} disabled={!enterParaEnviar.disponivel}

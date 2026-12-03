@@ -53,6 +53,21 @@ export function Projetos() {
 
     const [atualizandoId, setAtualizandoId] = useState<string | null>(null);
     const [erroStatus, setErroStatus] = useState<string | null>(null);
+    const [projetoArquivo, setProjetoArquivo] = useState<Projeto | null>(null);
+    const [erroArquivo, setErroArquivo] = useState<string | null>(null);
+    async function arquivarProjeto() {
+        if (!projetoArquivo || atualizandoId !== null) return;
+        const id = projetoArquivo.id;
+        setAtualizandoId(id); setErroArquivo(null);
+        try {
+            const resposta = await apiFetch(`/api/projetos/${id}/arquivar`, {method:"PATCH"});
+            if (!resposta.ok) throw new Error("Não foi possível arquivar o projeto.");
+            setProjetos(anteriores=>anteriores.filter(p=>p.id!==id));
+            setProjetoArquivo(null);
+            toast.mostrar("sucesso",{titulo:"Projeto arquivado",mensagem:"As informações foram preservadas."});
+        } catch { setErroArquivo("Não foi possível arquivar o projeto. Tente novamente."); }
+        finally { setAtualizandoId(null); }
+    }
 
     const [enviando, setEnviando] = useState(false);
     const [erroEnvio, setErroEnvio] = useState<string | null>(null);
@@ -245,6 +260,12 @@ export function Projetos() {
                 </form>
             </Modal>
 
+            <Modal opened={!!projetoArquivo} onClose={()=>{if(atualizandoId===null)setProjetoArquivo(null);}} title="Arquivar projeto" closeOnClickOutside={atualizandoId===null} closeOnEscape={atualizandoId===null}>
+                <Stack gap="sm"><Text size="sm">Arquivar {projetoArquivo?.titulo}? As informações serão preservadas e o projeto ficará na lista de arquivados.</Text>
+                    {erroArquivo && <Alert color="red">{erroArquivo}</Alert>}
+                    <Group justify="flex-end"><Button variant="default" disabled={atualizandoId!==null} onClick={()=>setProjetoArquivo(null)}>Voltar</Button><Button color="gray" loading={atualizandoId!==null} onClick={()=>void arquivarProjeto()}>Confirmar arquivamento</Button></Group>
+                </Stack>
+            </Modal>
             {carregando && <Carregamento/>}
             {!carregando && erro && <Alert color="red">{erro}</Alert>}
             {!carregando && !erro && projetosVisiveis.length === 0 && (<EstadoLista titulo={filtrosAtivos ? "Nenhum resultado" : "Nenhum projeto encontrado"} descricao={filtrosAtivos ? "Tente ajustar a pesquisa ou os filtros." : "Não há projetos nesta seleção."} acao={filtrosAtivos ? "Limpar filtros" : undefined} onAcao={limparFiltros}/>)}
@@ -262,6 +283,7 @@ export function Projetos() {
                     {expressivo && <ProgressoCartaoAdmin id={projeto.id} atualizadaEm={projeto.atualizadaEm}/>}
                     <div className={classes.cardAcoes}>
                         {filtro === "ativos" && <Select aria-label={`Status de ${projeto.titulo}`} size="xs" value={projeto.status} disabled={atualizandoId !== null} allowDeselect={false} data={statusProjetos} onChange={v=>{if(v==="planejado"||v==="em_andamento"||v==="concluido"||v==="cancelado") void alterarStatus(projeto.id,v);}}/>}
+                        {filtro === "ativos" && projeto.status === "cancelado" && <Button size="xs" variant="default" disabled={atualizandoId!==null} onClick={()=>{setErroArquivo(null);setProjetoArquivo(projeto);}}>Arquivar</Button>}
                         <Button className="funilador-abrir-cartao funilador-acao-compacta" aria-label="Ver detalhes" size="xs" variant="light" onClick={()=>navigate(`/projetos/${projeto.id}`, {state:{voltarPara:location.pathname+location.search}})}><span>Ver detalhes</span> <IconeModerno nome="abrir" tamanho={15}/></Button>
                     </div>
                 </CartaoRegistro>)}
