@@ -33,15 +33,13 @@ const app = express();
 
 app.disable("x-powered-by");
 
-// Respostas da API podem conter dados privados e credenciais temporárias.
+// Respostas da API podem conter dados privados e credenciais temporárias, melhor evitar.
 app.use("/api", (_req, res, next) => {
     res.set("Cache-Control", "no-store");
     next();
 });
 
 // No ingress público do Northflank este cabeçalho é sobrescrito pelo proxy.
-// Não habilitar trust proxy globalmente: X-Forwarded-For pode conter dados do cliente.
-// Este modo de produção pressupõe acesso externo apenas pelo ingress público.
 app.use("/api", (req, res, next) => {
     if (process.env.NODE_ENV === "production") {
         const ip = req.get("x-envoy-external-address")?.trim();
@@ -69,12 +67,11 @@ app.use("/api", (req, res, next) => {
     next();
 });
 
-// Os eventos de notificação são gerados por escritas da aplicação e seus
-// gatilhos SQL. Agendar depois da resposta de sucesso (transações concluídas).
+// Os eventos de notificação são gerados por escritas da aplicação e alguns gatilhos SQL. Agendar depois da resposta de sucesso (ex: transações concluídas).
 app.use("/api", (req, res, next) => {
     if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
         const caminho = req.path;
-        // Leituras, preferências, autenticação e inscrição Push não criam eventos.
+        // Leituras, preferências, autenticação e inscrição Push não criam eventos, pra evitar outro problema.
         const ignora = /(?:^|\/)leituras\/?$/.test(caminho) ||
             /^\/(?:auth|conta|notificacoes|me\/notificacoes)(?:\/|$)/.test(caminho);
         if (!ignora) {
@@ -90,8 +87,6 @@ app.use("/api", (req, res, next) => {
     next();
 });
 
-// Limites por IP para endpoints públicos, antes de autenticação e parsing.
-// Usar o IP validado pelo middleware de ingresso acima.
 app.use("/api", (req, res, next) => {
     const caminho = req.path.replace(/\/+$/, "").toLowerCase();
     let categoria: string;
@@ -113,7 +108,7 @@ app.use("/api", (req, res, next) => {
 });
 
 const handlerAuth = toNodeHandler(auth);
-//serializar login e troca de credenciais nesta instância
+
 let filaCredenciais: Promise<void> = Promise.resolve();
 let operacoesCredenciais = 0;
 async function comCredenciais<T>(acao: () => Promise<T>): Promise<T> {
@@ -125,6 +120,7 @@ async function comCredenciais<T>(acao: () => Promise<T>): Promise<T> {
     try {await anterior; return await acao();}
     finally {operacoesCredenciais--; liberar();}
 }
+
 //apenas os endpoints de autenticação utilizados pelo painel
 app.all("/api/auth/*splat", async (req, res) => {
     const permitidos = (req.path === "/api/auth/get-session" && ["GET","POST"].includes(req.method)) ||
@@ -605,7 +601,7 @@ function lerNotificacoes(lado: "admin" | "cliente") {
     };
 }
 
-//validar valor em reais
+//validar valor em reais e no futuro por outras moedas.
 function valorComercial(valor: unknown): string | null {
     if (valor === undefined || valor === null || valor === "") return null;
     if (typeof valor !== "string" || !/^\d{1,10}(?:[.,]\d{1,2})?$/.test(valor.trim())) {
@@ -702,7 +698,7 @@ async function atualizarProjetoMarco(db: PoolClient, id: string, usuarioId: stri
     return carregarMarcos(db, id, null, usuarioId);
 }
 
-//erro ao gerenciar marcos
+//erro ao gerenciar marcos para eu não esquecer caso demore mais do que deveria para salvar
 function responderErroMarco(res: Response, erro: unknown) {
     if (erro instanceof ErroConversa) {res.status(erro.status).json({erro: erro.message}); return;}
     console.error("Erro ao gerenciar marcos:", erro);
@@ -767,7 +763,7 @@ function rotaCriarProposta(lado: "admin" | "cliente") {
     };
 }
 
-//aceitar apenas termos compatíveis com o acordo atual
+//aceitar apenas termos compatíveis com o acordo atual para evitar inconsistencias
 async function aceitarProposta(db: PoolClient, projeto: {id: string; total: string | null; prazo: string | null}, proposta: {tipo: string; titulo: string; descricao: string | null; valor: string | null; prazo_entrega: string | null; vencimento: string | null; novo_total: string | null; novo_prazo: string | null; total_base: string | null; prazo_base: string | null}) {
     if (projeto.total !== proposta.total_base || projeto.prazo !== proposta.prazo_base) throw new ErroConversa(409, "O acordo do projeto mudou. Envie uma contraproposta atualizada");
     const total = proposta.novo_total ?? projeto.total;
@@ -844,7 +840,7 @@ function nomeConta(valor: unknown) {
     return valor.trim();
 }
 
-//recuperação de acesso
+//recuperação de acesso pq fazer recuperação por email é dificil dms
 function hashRecuperacao(token: string) {
     return createHash("sha256").update(token).digest("hex");
 }
@@ -2074,7 +2070,7 @@ app.post("/api/projetos/:id/marcos/:marcoId/lembretes", async (req, res) => {
     try {
         if (typeof id !== "string" || typeof marcoId !== "string" || !uuidConversa.test(id) || !uuidConversa.test(marcoId)) throw new ErroConversa(400, "Marco inválido");
         const resultado = await transacaoConversa(async db => {
-            //travar conversa antes do projeto, como na negociação
+            //travar conversa antes do projeto, como na negociação, tem que ser nessa ordem!!!
             const conversa = await db.query(`SELECT id FROM conversas WHERE projeto_id = $1 AND tipo = 'projeto' AND arquivada_em IS NULL FOR UPDATE`, [id]);
             const statusProjeto = await travarProjetoMarco(db, id);
             const dados = await db.query(`SELECT m.titulo, m.status, m.saldo::text AS saldo, m.saldo > 0 AS pendente,
@@ -2674,7 +2670,7 @@ app.post("/api/clientes/:id/acesso", async (req, res) => {
     } catch (erro) {responderErroConversa(res, erro);}
 });
 
-//cliente: redefinir senha por link de uso único
+//cliente: redefinir senha por link de uso único até eu pensar em algo mais facil.
 app.post("/api/recuperacao", async (req, res) => {
     try {
         exigirJsonAcesso(req);
@@ -2726,7 +2722,7 @@ app.patch("/api/clientes/:id/acesso/:recuperacaoId/revogar", async (req, res) =>
     } catch (erro) {responderErroConversa(res, erro);}
 });
 
-//conta: alterar senha atual ou provisória
+//conta: alterar senha atual ou a senha provisória
 app.patch("/api/conta/senha", async (req, res) => {
     try {
         exigirJsonAcesso(req);
@@ -2924,7 +2920,7 @@ app.patch("/api/solicitacoes/:id/status", async (req, res) => {
                 projetoId = projeto.rows[0].id;
             }
 
-            //registrar a decisão
+            //registrar a escolha
             await db.query(`
                 INSERT INTO solicitacoes_decisoes (solicitacao_id, usuario_id, status_anterior, status_novo)
                 VALUES ($1, $2, $3, $4)
@@ -3037,7 +3033,7 @@ app.patch("/api/projetos/:id", async (req, res) => {
     }
 });
 
-//admin: editar dados comerciais do projeto
+//admin: editar dados comerciais(valor, prazos, marcos, tecnologias, descricao, titulo) do projeto
 app.patch("/api/projetos/:id/comercial", async (req, res) => {
     const {id} = req.params;
     if (typeof id !== "string" || !uuidConversa.test(id)) {
@@ -3083,7 +3079,7 @@ app.patch("/api/projetos/:id/comercial", async (req, res) => {
     }
 });
 
-//admin: ocultar ou exibir marco
+//admin: ocultar ou exibir marco(corrigir dps ordem de carregamento)
 app.patch("/api/projetos/:id/marcos/:marcoId/visibilidade", async (req, res) => {
     const {id, marcoId} = req.params;
     const {oculto} = req.body ?? {};
