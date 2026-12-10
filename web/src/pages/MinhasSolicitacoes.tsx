@@ -57,14 +57,15 @@ export function MinhasSolicitacoes() {
     const [orcamentoEsperado, setOrcamentoEsperado] = useState("");
     const [moedaPreferencial, setMoedaPreferencial] = useState<Moeda | null>(null);
     const moeda = moedaPreferencial;
+    const [erroEnvio, setErroEnvio] = useState<string | null>(null);
     useEffect(()=>{
         if(!modalAberto)return;
         const controller=new AbortController();
-        setMoedaPreferencial(null);
         void apiFetch("/api/me/moeda-preferencial",{signal:controller.signal}).then(async r=>{
             if(!r.ok)throw new Error();
             const d=await r.json();
             if(!d.confirmada)throw new Error();
+            if(d.moedaPreferencial!=="BRL"&&d.moedaPreferencial!=="USD")throw new Error();
             if(!controller.signal.aborted && (d.moedaPreferencial==="BRL"||d.moedaPreferencial==="USD"))setMoedaPreferencial(d.moedaPreferencial);
         }).catch(()=>{if(!controller.signal.aborted)setErroEnvio("Confirme a moeda do perfil ou reabra a solicitação se ela mudou.");});
         return ()=>controller.abort();
@@ -72,7 +73,6 @@ export function MinhasSolicitacoes() {
     const [prazoEsperado, setPrazoEsperado] = useState("");
 
     const [enviando, setEnviando] = useState(false);
-    const [erroEnvio, setErroEnvio] = useState<string | null>(null);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -150,7 +150,7 @@ export function MinhasSolicitacoes() {
     return (
         <Stack gap="md" className={classes.pagina}>
 
-            <CabecalhoModerno titulo={ui("Minhas solicitações")} descricao={ui("Acompanhe os pedidos enviados.")} secao={ui("Área de trabalho")} icone="solicitacoes" classeTitulo={estrutura.heading} acoes={<Button size="xs" disabled={carregando || !!erro} onClick={() => {setMoedaPreferencial(null);setModalAberto(true);}}>{ui("+ Nova solicitação")}</Button>} original={<Group justify="space-between"><Title order={1} className={estrutura.heading}>{ui("Minhas solicitações")}</Title><Button size="xs" disabled={carregando || !!erro} onClick={() => {setMoedaPreferencial(null);setModalAberto(true);}}>{ui("+ Nova solicitação")}</Button></Group>}/>
+            <CabecalhoModerno titulo={ui("Minhas solicitações")} descricao={ui("Acompanhe os pedidos enviados.")} secao={ui("Área de trabalho")} icone="solicitacoes" classeTitulo={estrutura.heading} acoes={<Button size="xs" disabled={carregando || !!erro} onClick={() => {setMoedaPreferencial(null);setErroEnvio(null);setModalAberto(true);}}>{ui("+ Nova solicitação")}</Button>} original={<Group justify="space-between"><Title order={1} className={estrutura.heading}>{ui("Minhas solicitações")}</Title><Button size="xs" disabled={carregando || !!erro} onClick={() => {setMoedaPreferencial(null);setErroEnvio(null);setModalAberto(true);}}>{ui("+ Nova solicitação")}</Button></Group>}/>
 
             <Text size="sm" c="dimmed">{ui("Envie novas solicitações e acompanhe suas respostas.")}</Text>
 

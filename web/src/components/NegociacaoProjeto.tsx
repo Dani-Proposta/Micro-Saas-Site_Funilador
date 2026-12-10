@@ -35,6 +35,7 @@ export function FormularioProposta({endpoint, lado, onAlterado, anterior, onFech
     const ui = useInterface();
     const [edicao, setEdicao] = useState(() => novaEdicao(anterior));
     const [moeda,setMoeda]=useState<"BRL"|"USD"|null>(anterior ? anterior.moeda??"BRL" : null);
+    const [erro, setErro] = useState<string | null>(null);
     useEffect(()=>{
         if(anterior || !projetoId)return;
         const ctrl=new AbortController();
@@ -42,7 +43,6 @@ export function FormularioProposta({endpoint, lado, onAlterado, anterior, onFech
         void (async()=>{try {const r=await apiFetch(`${prefix}/${projetoId}/marcos`,{signal:ctrl.signal,cache:"no-store"});const d=await r.json();if(!r.ok||!(d.moeda==="BRL"||d.moeda==="USD"))throw new Error();if(!ctrl.signal.aborted)setMoeda(d.moeda);}catch{if(!ctrl.signal.aborted)setErro("Não foi possível consultar a moeda contratual.");}})();
         return ()=>ctrl.abort();
     },[anterior,projetoId,lado]);
-    const [erro, setErro] = useState<string | null>(null);
     const [salvando, setSalvando] = useState(false);
     const bloqueio = useRef(false);
     function alterar<K extends keyof Edicao>(campo: K, valor: Edicao[K]) {setEdicao(a => ({...a, [campo]: valor}));}

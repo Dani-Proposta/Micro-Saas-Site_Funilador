@@ -29,16 +29,17 @@ export function ReferenciasProjeto({projetoId,arquivado}:{projetoId:string;arqui
     const [consultando,setConsultando]=useState(false);
     const [sucesso,setSucesso]=useState(false);
     const [revisaoHistorico,setRevisaoHistorico]=useState(0);
-    const [carregandoHistorico,setCarregandoHistorico]=useState(true);
+    const [historicoConcluido,setHistoricoConcluido]=useState<string|null>(null);
     const [historicoAberto,setHistoricoAberto]=useState(false);
     const historicoId=useId();
     const caminho=`/api/projetos/${projetoId}/referencias-cambiais`;
+    const consultaHistorico = `${caminho}:${revisaoHistorico}`;
+    const carregandoHistorico = historicoConcluido !== consultaHistorico;
     useEffect(()=>{
         const c=new AbortController();
-        setCarregandoHistorico(true);
-        void(async()=>{try{const r=await apiFetch(caminho,{signal:c.signal,cache:"no-store"});if(!r.ok)throw Error();const d=await r.json();if(!c.signal.aborted){setDados(d);setErro("");}}catch{if(!c.signal.aborted)setErro("Não foi possível consultar as referências cambiais.");}finally{if(!c.signal.aborted)setCarregandoHistorico(false);}})();
+        void(async()=>{try{const r=await apiFetch(caminho,{signal:c.signal,cache:"no-store"});if(!r.ok)throw Error();const d=await r.json();if(!c.signal.aborted){setDados(d);setErro("");}}catch{if(!c.signal.aborted)setErro("Não foi possível consultar as referências cambiais.");}finally{if(!c.signal.aborted)setHistoricoConcluido(consultaHistorico);}})();
         return ()=>c.abort();
-    },[caminho,revisaoHistorico]);
+    },[caminho,consultaHistorico]);
     useEffect(()=>{
         if(fonte!=="BCB_PTAX_COMPRA"||arquivado||!data)return;
         const c=new AbortController();
