@@ -1,3 +1,4 @@
+import { useInterface, regiaoInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { TransicaoConteudo, NumeroModerno } from "../components/InteracaoModerna";
 import { CabecalhoModerno, CartaoRegistro, IconeModerno } from "../components/AcabamentoModerno";
@@ -10,7 +11,7 @@ import { EstadoLista } from "../components/EstadoLista";
 import { ordenarRegistros, type OrdemRegistros } from "../lib/ordenacaoRegistros";
 import estrutura from "../styles/Estrutura.module.css";
 import { Carregamento } from "../components/Carregamento";
-import { formatarPrazo } from "../lib/comercial";
+import { formatarPrazo, type Moeda } from "../lib/comercial";
 import { DetalhesSolicitacao } from "../components/DetalhesSolicitacao";
 import { statusSolicitacao } from "../lib/solicitacoes";
 import type { SolicitacaoDetalhada } from "../lib/solicitacoes";
@@ -23,6 +24,7 @@ import { Alert, Badge, Button, Group, Modal, Select, Stack, Text, Textarea, Text
 type Solicitacao = SolicitacaoDetalhada;
 
 export function MinhasSolicitacoes() {
+    const ui = useInterface();
 
     const [solicitacoes, setSolicitacoes] = useState<Solicitacao[]>([]);
     const [params, setParams] = useSearchParams();
@@ -53,10 +55,24 @@ export function MinhasSolicitacoes() {
     const [titulo, setTitulo] = useState("");
     const [descricao, setDescricao] = useState("");
     const [orcamentoEsperado, setOrcamentoEsperado] = useState("");
+    const [moedaPreferencial, setMoedaPreferencial] = useState<Moeda | null>(null);
+    const moeda = moedaPreferencial;
+    const [erroEnvio, setErroEnvio] = useState<string | null>(null);
+    useEffect(()=>{
+        if(!modalAberto)return;
+        const controller=new AbortController();
+        void apiFetch("/api/me/moeda-preferencial",{signal:controller.signal}).then(async r=>{
+            if(!r.ok)throw new Error();
+            const d=await r.json();
+            if(!d.confirmada)throw new Error();
+            if(d.moedaPreferencial!=="BRL"&&d.moedaPreferencial!=="USD")throw new Error();
+            if(!controller.signal.aborted && (d.moedaPreferencial==="BRL"||d.moedaPreferencial==="USD"))setMoedaPreferencial(d.moedaPreferencial);
+        }).catch(()=>{if(!controller.signal.aborted)setErroEnvio("Confirme a moeda do perfil ou reabra a solicitação se ela mudou.");});
+        return ()=>controller.abort();
+    },[modalAberto]);
     const [prazoEsperado, setPrazoEsperado] = useState("");
 
     const [enviando, setEnviando] = useState(false);
-    const [erroEnvio, setErroEnvio] = useState<string | null>(null);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -91,7 +107,7 @@ export function MinhasSolicitacoes() {
     }
 
     async function criarSolicitacao() {
-        if (enviando) return;
+        if (enviando || !moeda) return;
 
         if (!titulo.trim() || !descricao.trim()) {
             setErroEnvio("Preencha o título e a descrição.");
@@ -105,7 +121,7 @@ export function MinhasSolicitacoes() {
             const resposta = await apiFetch("/api/me/solicitacoes", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({titulo, descricao, orcamentoEsperado, prazoEsperado}),
+                body: JSON.stringify({titulo, descricao, orcamentoEsperado, prazoEsperado, moeda}),
             });
 
             const dados = await resposta.json();
@@ -134,34 +150,35 @@ export function MinhasSolicitacoes() {
     return (
         <Stack gap="md" className={classes.pagina}>
 
-            <CabecalhoModerno titulo="Minhas solicitações" descricao="Acompanhe os pedidos enviados." secao="Área de trabalho" icone="solicitacoes" classeTitulo={estrutura.heading} acoes={<Button size="xs" disabled={carregando || !!erro} onClick={() => setModalAberto(true)}>+ Nova solicitação</Button>} original={<Group justify="space-between"><Title order={1} className={estrutura.heading}>Minhas solicitações</Title><Button size="xs" disabled={carregando || !!erro} onClick={() => setModalAberto(true)}>+ Nova solicitação</Button></Group>}/>
+            <CabecalhoModerno titulo={ui("Minhas solicitações")} descricao={ui("Acompanhe os pedidos enviados.")} secao={ui("Área de trabalho")} icone="solicitacoes" classeTitulo={estrutura.heading} acoes={<Button size="xs" disabled={carregando || !!erro} onClick={() => {setMoedaPreferencial(null);setErroEnvio(null);setModalAberto(true);}}>{ui("+ Nova solicitação")}</Button>} original={<Group justify="space-between"><Title order={1} className={estrutura.heading}>{ui("Minhas solicitações")}</Title><Button size="xs" disabled={carregando || !!erro} onClick={() => {setMoedaPreferencial(null);setErroEnvio(null);setModalAberto(true);}}>{ui("+ Nova solicitação")}</Button></Group>}/>
 
-            <Text size="sm" c="dimmed">Envie novas solicitações e acompanhe suas respostas.</Text>
+            <Text size="sm" c="dimmed">{ui("Envie novas solicitações e acompanhe suas respostas.")}</Text>
 
-            {detalhes && <DetalhesSolicitacao key={detalhes.id} solicitacao={detalhes} onClose={() => setDetalhesId(null)} acoes={detalhes.projetoId && <Button size="xs" variant="light" onClick={() => navigate(`/portal/projetos?projeto=${detalhes.projetoId}`)}>Ver projeto</Button>}/>}
-            <Modal opened={modalAberto} onClose={fecharModal} title="Nova solicitação" centered closeOnEscape={!enviando} closeOnClickOutside={!enviando} withCloseButton={!enviando}>
+            {detalhes && <DetalhesSolicitacao key={detalhes.id} solicitacao={detalhes} onClose={() => setDetalhesId(null)} acoes={detalhes.projetoId && <Button size="xs" variant="light" onClick={() => navigate(`/portal/projetos?projeto=${detalhes.projetoId}`)}>{ui("Ver projeto")}</Button>}/>}
+            <Modal opened={modalAberto} onClose={fecharModal} title={ui("Nova solicitação")} centered closeOnEscape={!enviando} closeOnClickOutside={!enviando} withCloseButton={!enviando}>
                 <Stack gap="md">
-                    <TextInput label="Título" placeholder="Sobre o que é sua solicitação?" value={titulo} onChange={(evento) => setTitulo(evento.currentTarget.value)} maxLength={150} disabled={enviando} required/>
-                    <Textarea label="Descrição" placeholder="Descreva o que você precisa..." value={descricao} onChange={(evento) => setDescricao(evento.currentTarget.value)} minRows={5} maxLength={5000} disabled={enviando} required/>
+                    <TextInput label={ui("Título")} placeholder={ui("Sobre o que é sua solicitação?")} value={titulo} onChange={(evento) => setTitulo(evento.currentTarget.value)} maxLength={150} disabled={enviando} required/>
+                    <Textarea label={ui("Descrição")} placeholder={ui("Descreva o que você precisa...")} value={descricao} onChange={(evento) => setDescricao(evento.currentTarget.value)} minRows={5} maxLength={5000} disabled={enviando} required/>
 
+                    <Text size="sm" c="dimmed">{ui("Moeda do orçamento")}: <strong>{moeda??"—"}</strong> · {ui("Definida em Minha conta")}</Text>
                     <div className="funilador-campos-alinhados">
-                    <TextInput label="Orçamento esperado" aria-label="Orçamento esperado (R$)" leftSection={<span className="funilador-moeda" aria-hidden="true">R$</span>} leftSectionWidth={36} leftSectionPointerEvents="none" placeholder="Ex.: 1500,00" inputMode="decimal" value={orcamentoEsperado} onChange={evento => setOrcamentoEsperado(evento.currentTarget.value)} maxLength={13} disabled={enviando}/>
-                    <CampoData label="Prazo esperado" value={prazoEsperado} onChange={setPrazoEsperado} disabled={enviando}/>
+                    <TextInput label={`${ui("Orçamento esperado")} (${moeda??"—"})`} aria-label={`${ui("Orçamento esperado")} (${moeda??"—"})`} leftSection={<span className="funilador-moeda" aria-hidden="true">{moeda==="USD"?"US$":moeda==="BRL"?"R$":"—"}</span>} leftSectionWidth={44} leftSectionPointerEvents="none" placeholder={ui("Ex.: 1500,00")} inputMode="decimal" value={orcamentoEsperado} onChange={evento => setOrcamentoEsperado(evento.currentTarget.value)} maxLength={13} disabled={enviando||!moeda}/>
+                    <CampoData label={ui("Prazo esperado")} value={prazoEsperado} onChange={setPrazoEsperado} disabled={enviando}/>
                     </div>
 
-                    {erroEnvio && <Alert color="red">{erroEnvio}</Alert>}
+                    {erroEnvio && <Alert color="red">{ui(erroEnvio ?? "")}</Alert>}
 
-                    <Button loading={enviando} onClick={() => void criarSolicitacao()}>Enviar solicitação</Button>
+                    <Button loading={enviando} disabled={!moeda} onClick={() => void criarSolicitacao()}>{ui("Enviar solicitação")}</Button>
                 </Stack>
             </Modal>
 
             <FiltrosTrabalho ordem={ordem} onOrdem={setOrdem} onLimpar={limparFiltros} filtrosAtivos={filtrosAtivos} busca={busca} onBusca={setBusca} total={solicitacoes.length} visiveis={solicitacoesVisiveis.length} carregando={carregando || !!erro} foco={!!alvoNotificacao}>
-            <Select label="Status" value={status} allowDeselect={false} data={[{value: "todos", label: "Todos os status"}, ...statusSolicitacoes]} onChange={valor => {const proximo = comStatus(params, valor); proximo.delete("solicitacao"); proximo.delete("notificacao"); setParams(proximo);}}/>
+            <Select label="Status" value={status} allowDeselect={false} data={[{value: "todos", label: ui("Todos os status")}, ...statusSolicitacoes.map(o=>({...o,label:ui(o.label)}))]} onChange={valor => {const proximo = comStatus(params, valor); proximo.delete("solicitacao"); proximo.delete("notificacao"); setParams(proximo);}}/>
             </FiltrosTrabalho>
-            {alvoNotificacao && <Group gap="xs"><Text size="sm" c="dimmed">Exibindo registro da notificação.</Text><Button size="compact-xs" variant="subtle" onClick={limparAtalho}>Mostrar todos</Button></Group>}
+            {alvoNotificacao && <Group gap="xs"><Text size="sm" c="dimmed">{ui("Exibindo registro da notificação.")}</Text><Button size="compact-xs" variant="subtle" onClick={limparAtalho}>{ui("Mostrar todos")}</Button></Group>}
             {carregando && <Carregamento/>}
-            {erro && <Alert color="red">{erro}</Alert>}
-            {!carregando && !erro && solicitacoesVisiveis.length === 0 && <EstadoLista titulo={filtrosAtivos ? "Nenhum resultado" : "Nenhuma solicitação encontrada"} descricao={filtrosAtivos ? "Tente ajustar a pesquisa ou os filtros." : "Não há solicitações nesta seleção."} acao={!alvoNotificacao && filtrosAtivos ? "Limpar filtros" : undefined} onAcao={limparFiltros}/>}
+            {erro && <Alert color="red">{ui(erro ?? "")}</Alert>}
+            {!carregando && !erro && solicitacoesVisiveis.length === 0 && <EstadoLista titulo={filtrosAtivos ? ui("Nenhum resultado") : ui("Nenhuma solicitação encontrada")} descricao={filtrosAtivos ? ui("Tente ajustar a pesquisa ou os filtros.") : ui("Não há solicitações nesta seleção.")} acao={!alvoNotificacao && filtrosAtivos ? "Limpar filtros" : undefined} onAcao={limparFiltros}/>}
 
             {!carregando && !erro && solicitacoesVisiveis.length > 0 && <TransicaoConteudo identidade={solicitacoesVisiveis.map(s=>s.id).join("|")} className={`${classes.grade} funilador-lista-registros`}>
                 {solicitacoesVisiveis.map(solicitacao=><CartaoRegistro key={solicitacao.id} className={classes.card} tipo="solicitacoes" estado={solicitacao.status}>
@@ -170,12 +187,12 @@ export function MinhasSolicitacoes() {
                             <Text fw={650} className={`${classes.quebra} funilador-registro-titulo`}>{solicitacao.titulo}</Text>
                             
                         </Stack>
-                        <Badge variant="light" color={statusSolicitacao[solicitacao.status].color}>{statusSolicitacao[solicitacao.status].label}</Badge>
+                        <Badge variant="light" color={statusSolicitacao[solicitacao.status].color}>{ui(statusSolicitacao[solicitacao.status].label)}</Badge>
                     </div>
                     <Text size="sm" c="dimmed" lineClamp={2} className={`${classes.quebra} funilador-registro-descricao`}>{solicitacao.descricao}</Text>
-                    <div className={classes.dados}><div><Text size="xs" c="dimmed">Orçamento esperado</Text><Text size="sm" fw={500}>{<NumeroModerno valor={solicitacao.orcamentoEsperado} moeda/>}</Text></div><div><Text size="xs" c="dimmed">Prazo esperado</Text><Text size="sm" fw={500}>{formatarPrazo(solicitacao.prazoEsperado)}</Text></div></div>
-                    <Text size="xs" c="dimmed"><IconeModerno nome="calendario" tamanho={14}/>Enviada em {new Date(solicitacao.criadaEm).toLocaleDateString("pt-BR")}</Text>
-                    <div className={classes.cardAcoes}><Button className="funilador-abrir-cartao funilador-acao-compacta" aria-label={`Ver detalhes de ${solicitacao.titulo}`} size="xs" variant="subtle" onClick={()=>setDetalhesId(solicitacao.id)}><span>Ver detalhes</span> <IconeModerno nome="abrir" tamanho={15}/></Button>{solicitacao.projetoId && <Button size="xs" variant="light" onClick={()=>navigate(`/portal/projetos?projeto=${solicitacao.projetoId}`)}>Ver projeto <IconeModerno nome="abrir" tamanho={15}/></Button>}</div>
+                    <div className={classes.dados}><div><Text size="xs" c="dimmed">{ui("Orçamento esperado")}</Text><Text size="sm" fw={500}>{<NumeroModerno valor={solicitacao.orcamentoEsperado} moeda codigoMoeda={solicitacao.moeda??"BRL"}/>}</Text></div><div><Text size="xs" c="dimmed">{ui("Prazo esperado")}</Text><Text size="sm" fw={500}>{formatarPrazo(solicitacao.prazoEsperado)}</Text></div></div>
+                    <Text size="xs" c="dimmed"><IconeModerno nome="calendario" tamanho={14}/>{ui("Enviada em")}{" "}{new Date(solicitacao.criadaEm).toLocaleDateString(regiaoInterface())}</Text>
+                    <div className={classes.cardAcoes}><Button className="funilador-abrir-cartao funilador-acao-compacta" aria-label={`Ver detalhes de ${solicitacao.titulo}`} size="xs" variant="subtle" onClick={()=>setDetalhesId(solicitacao.id)}><span>{ui("Ver detalhes")}</span> <IconeModerno nome="abrir" tamanho={15}/></Button>{solicitacao.projetoId && <Button size="xs" variant="light" onClick={()=>navigate(`/portal/projetos?projeto=${solicitacao.projetoId}`)}>{ui("Ver projeto")}{" "}<IconeModerno nome="abrir" tamanho={15}/></Button>}</div>
                 </CartaoRegistro>)}
             </TransicaoConteudo>}
 

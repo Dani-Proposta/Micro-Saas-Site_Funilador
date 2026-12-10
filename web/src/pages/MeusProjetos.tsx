@@ -1,3 +1,4 @@
+import { useInterface, regiaoInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { ProgressoCartaoExpressivo } from "../components/expressivo/ProgressoExpressivo";
 import { useExpressivo } from "../lib/contextoAparencia";
@@ -40,10 +41,11 @@ const statusProjeto = {
 };
 
 export function MeusProjetos() {
+    const ui = useInterface();
     const expressivo=useExpressivo();
 
     const [projetos, setProjetos] = useState<Projeto[]>([]);
-    const atualizarMarcos = useCallback((dados: ResumoMarcos) => setProjetos(anteriores => anteriores.map(p => p.id === dados.id ? {...p, progresso: dados.progresso, modoProgresso: dados.modoProgresso, atualizadaEm: dados.atualizadaEm, valorAcordado: dados.valorAcordado, prazoAcordado: dados.prazoAcordado, entregasPendentes: p.status === "cancelado" ? 0 : dados.marcos.filter(m => m.status === "aguardando_validacao").length} : p)), []);
+    const atualizarMarcos = useCallback((dados: ResumoMarcos) => setProjetos(anteriores => anteriores.map(p => p.id === dados.id ? {...p, progresso: dados.progresso, modoProgresso: dados.modoProgresso, atualizadaEm: dados.atualizadaEm, valorAcordado: dados.valorAcordado, moeda:dados.moeda??p.moeda, prazoAcordado: dados.prazoAcordado, entregasPendentes: p.status === "cancelado" ? 0 : dados.marcos.filter(m => m.status === "aguardando_validacao").length} : p)), []);
     const [params, setParams] = useSearchParams();
     const navigate = useNavigate();
     const location = useLocation();
@@ -112,29 +114,29 @@ export function MeusProjetos() {
     return (
         <Stack gap="md" className={classes.pagina}>
 
-            <CabecalhoModerno titulo="Meus projetos" descricao="Acompanhe o progresso e as entregas." icone="projetos" classeTitulo={estrutura.heading} original={<Title order={1} className={estrutura.heading}>Meus projetos</Title>}/>
-            <Text c="dimmed" size="sm">Acompanhe o andamento dos seus projetos.</Text>
+            <CabecalhoModerno titulo={ui("Meus projetos")} descricao={ui("Acompanhe o progresso e as entregas.")} icone="projetos" classeTitulo={estrutura.heading} original={<Title order={1} className={estrutura.heading}>{ui("Meus projetos")}</Title>}/>
+            <Text c="dimmed" size="sm">{ui("Acompanhe o andamento dos seus projetos.")}</Text>
 
             {!carregando && !erro && !alvoNotificacao && projetosPendentes.length > 0 && <Card withBorder padding="md"><Stack gap="sm">
-                <Group justify="space-between"><Title order={4}>Entregas aguardando validação</Title><Badge color="yellow">{projetosPendentes.reduce((n, p) => n + p.entregasPendentes, 0)}</Badge></Group>
+                <Group justify="space-between"><Title order={4}>{ui("Entregas aguardando validação")}</Title><Badge color="yellow">{projetosPendentes.reduce((n, p) => n + p.entregasPendentes, 0)}</Badge></Group>
                 {projetosPendentes.map(p => <Group key={p.id} justify="space-between" wrap="wrap">
-                    <Stack gap={2} style={{minWidth: 0, flex: 1}}><Text fw={500} style={{overflowWrap: "anywhere"}}>{p.titulo}</Text><Text size="xs" c="dimmed">{p.entregasPendentes} {p.entregasPendentes === 1 ? "entrega pendente" : "entregas pendentes"}</Text></Stack>
-                    <Button size="xs" variant="light" onClick={() => abrirValidacao(p.id)}>Validar entregas</Button>
+                    <Stack gap={2} style={{minWidth: 0, flex: 1}}><Text fw={500} style={{overflowWrap: "anywhere"}}>{p.titulo}</Text><Text size="xs" c="dimmed">{p.entregasPendentes} {p.entregasPendentes === 1 ? ui("entrega pendente") : ui("entregas pendentes")}</Text></Stack>
+                    <Button size="xs" variant="light" onClick={() => abrirValidacao(p.id)}>{ui("Validar entregas")}</Button>
                 </Group>)}
             </Stack></Card>}
-            {!alvoNotificacao && <FiltrosTrabalho ordem={ordem} onOrdem={setOrdem} onLimpar={limparFiltros} filtrosAtivos={filtrosAtivos} busca={busca} onBusca={setBusca} total={projetos.length} visiveis={projetosVisiveis.length} carregando={carregando || !!erro}><Select label="Status" value={status} allowDeselect={false} data={[{value: "todos", label: "Todos os status"}, ...statusProjetos]} onChange={valor => {const proximo = comStatus(params, valor); proximo.delete("projeto"); proximo.delete("notificacao"); proximo.delete("validar"); proximo.delete("pagar"); proximo.delete("marco"); setParams(proximo);}}/></FiltrosTrabalho>}
-            {alvoNotificacao && <Group gap="xs"><Text size="sm" c="dimmed">{focoValidacao ? "Entregas para validar" : focoPagamento ? "Pagamentos pendentes" : "Exibindo projeto selecionado."}</Text><Button size="compact-xs" variant="subtle" onClick={limparAtalho}>Voltar à lista</Button></Group>}
+            {!alvoNotificacao && <FiltrosTrabalho ordem={ordem} onOrdem={setOrdem} onLimpar={limparFiltros} filtrosAtivos={filtrosAtivos} busca={busca} onBusca={setBusca} total={projetos.length} visiveis={projetosVisiveis.length} carregando={carregando || !!erro}><Select label="Status" value={status} allowDeselect={false} data={[{value: "todos", label: ui("Todos os status")}, ...statusProjetos.map(o=>({...o,label:ui(o.label)}))]} onChange={valor => {const proximo = comStatus(params, valor); proximo.delete("projeto"); proximo.delete("notificacao"); proximo.delete("validar"); proximo.delete("pagar"); proximo.delete("marco"); setParams(proximo);}}/></FiltrosTrabalho>}
+            {alvoNotificacao && <Group gap="xs"><Text size="sm" c="dimmed">{focoValidacao ? ui("Entregas para validar") : focoPagamento ? ui("Pagamentos pendentes") : ui("Exibindo projeto selecionado.")}</Text><Button size="compact-xs" variant="subtle" onClick={limparAtalho}>{ui("Voltar à lista")}</Button></Group>}
             {carregando && <Carregamento/>}
-            {erro && <Alert color="red">{erro}</Alert>}
-            {!carregando && !erro && projetosVisiveis.length === 0 && <EstadoLista titulo={filtrosAtivos ? "Nenhum resultado" : "Nenhum projeto encontrado"} descricao={filtrosAtivos ? "Tente ajustar a pesquisa ou os filtros." : "Não há projetos nesta seleção."} acao={!alvoNotificacao && filtrosAtivos ? "Limpar filtros" : undefined} onAcao={limparFiltros}/>}
+            {erro && <Alert color="red">{ui(erro ?? "")}</Alert>}
+            {!carregando && !erro && projetosVisiveis.length === 0 && <EstadoLista titulo={filtrosAtivos ? ui("Nenhum resultado") : ui("Nenhum projeto encontrado")} descricao={filtrosAtivos ? ui("Tente ajustar a pesquisa ou os filtros.") : ui("Não há projetos nesta seleção.")} acao={!alvoNotificacao && filtrosAtivos ? "Limpar filtros" : undefined} onAcao={limparFiltros}/>}
 
             {!carregando && !erro && !alvoNotificacao && projetosVisiveis.length > 0 && <TransicaoConteudo identidade={projetosVisiveis.map(p=>p.id).join("|")} className={`${classes.grade} funilador-lista-registros`}>
                 {projetosVisiveis.map(projeto=><CartaoRegistro key={projeto.id} className={classes.card} tipo="projetos" estado={projeto.status}>
-                    <div className={classes.cardTopo}><IconeModerno nome="projetos" tamanho={22}/><Text fw={650} className={`${classes.quebra} funilador-registro-titulo`}>{projeto.titulo}</Text><Badge variant="light" color={statusProjeto[projeto.status].color}>{statusProjeto[projeto.status].label}</Badge></div>
+                    <div className={classes.cardTopo}><IconeModerno nome="projetos" tamanho={22}/><Text fw={650} className={`${classes.quebra} funilador-registro-titulo`}>{projeto.titulo}</Text><Badge variant="light" color={statusProjeto[projeto.status].color}>{ui(statusProjeto[projeto.status].label)}</Badge></div>
                     <Text size="sm" c="dimmed" lineClamp={2} className={`${classes.quebra} funilador-registro-descricao`}>{projeto.descricao}</Text>
-                    <div className={classes.dados}><div><Text size="xs" c="dimmed">Valor acordado</Text><Text size="sm" fw={500}>{<NumeroModerno valor={projeto.valorAcordado} moeda/>}</Text></div><div><Text size="xs" c="dimmed">Prazo acordado</Text><Text size="sm" fw={500}>{formatarPrazo(projeto.prazoAcordado)}</Text></div></div>
-                    {expressivo ? <ProgressoCartaoExpressivo valor={projeto.progresso}/> : <><Group justify="space-between"><Text size="xs" c="dimmed">Progresso</Text><Text size="xs">{projeto.progresso == null ? "Não definido" : <NumeroModerno valor={projeto.progresso} percentual/>}</Text></Group>{projeto.progresso != null && <ProgressoModerno valor={projeto.progresso}/>}</>}
-                    <div className={classes.cardAcoes}>{projeto.entregasPendentes > 0 && <Button size="xs" color="yellow" variant="light" onClick={()=>abrirValidacao(projeto.id)}>Validar ({projeto.entregasPendentes})</Button>}<Button className="funilador-abrir-cartao funilador-acao-compacta" aria-label={`Ver projeto ${projeto.titulo}`} size="xs" variant="light" onClick={()=>abrirProjeto(projeto.id)}><span>Ver projeto</span> <IconeModerno nome="abrir" tamanho={15}/></Button></div>
+                    <div className={classes.dados}><div><Text size="xs" c="dimmed">{ui("Valor acordado")}</Text><Text size="sm" fw={500}>{<NumeroModerno valor={projeto.valorAcordado} moeda codigoMoeda={projeto.moeda ?? "BRL"}/>}</Text></div><div><Text size="xs" c="dimmed">{ui("Prazo acordado")}</Text><Text size="sm" fw={500}>{formatarPrazo(projeto.prazoAcordado)}</Text></div></div>
+                    {expressivo ? <ProgressoCartaoExpressivo valor={projeto.progresso}/> : <><Group justify="space-between"><Text size="xs" c="dimmed">{ui("Progresso")}</Text><Text size="xs">{projeto.progresso == null ? ui("Não definido") : <NumeroModerno valor={projeto.progresso} percentual/>}</Text></Group>{projeto.progresso != null && <ProgressoModerno valor={projeto.progresso}/>}</>}
+                    <div className={classes.cardAcoes}>{projeto.entregasPendentes > 0 && <Button size="xs" color="yellow" variant="light" onClick={()=>abrirValidacao(projeto.id)}>{ui("Validar (")}{projeto.entregasPendentes})</Button>}<Button className="funilador-abrir-cartao funilador-acao-compacta" aria-label={`Ver projeto ${projeto.titulo}`} size="xs" variant="light" onClick={()=>abrirProjeto(projeto.id)}><span>{ui("Ver projeto")}</span> <IconeModerno nome="abrir" tamanho={15}/></Button></div>
                 </CartaoRegistro>)}
             </TransicaoConteudo>}
             {!carregando && !erro && !!alvoNotificacao && projetosVisiveis.map((projeto) => (
@@ -142,21 +144,21 @@ export function MeusProjetos() {
                     <Stack gap="xs">
                         <Group justify="space-between">
                             <Text fw={600} style={{overflowWrap: "anywhere", minWidth: 0}}>{projeto.titulo}</Text>
-                            <Badge color={statusProjeto[projeto.status].color}>{statusProjeto[projeto.status].label}</Badge>
+                            <Badge color={statusProjeto[projeto.status].color}>{ui(statusProjeto[projeto.status].label)}</Badge>
                         </Group>
 
                         {focoValidacao || focoPagamento ? <>
                             <MarcosProjeto key={`${projeto.id}-${focoValidacao ? "validacao" : "pagamento"}-${focoMarco ?? "todos"}-${eventoNotificacao ?? "direto"}`} projeto={projeto} lado="cliente" onAtualizado={atualizarMarcos} focoValidacao={focoValidacao} focoPagamento={focoPagamento} focoMarco={focoMarco}/>
-                            <Button size="xs" variant="subtle" onClick={sairValidacao}>Ver todos os dados do projeto</Button>
+                            <Button size="xs" variant="subtle" onClick={sairValidacao}>{ui("Ver todos os dados do projeto")}</Button>
                         </> : <>
-                            {projeto.entregasPendentes > 0 && <Button size="sm" color="yellow" variant="light" onClick={() => abrirValidacao(projeto.id)}>Validar entregas ({projeto.entregasPendentes})</Button>}
+                            {projeto.entregasPendentes > 0 && <Button size="sm" color="yellow" variant="light" onClick={() => abrirValidacao(projeto.id)}>{ui("Validar entregas (")}{projeto.entregasPendentes})</Button>}
                             <TextoExpansivel texto={projeto.descricao} linhas={5}/>
                             <ResumoProjeto projeto={projeto}/>
                             <MarcosProjeto key={projeto.id} projeto={projeto} lado="cliente" onAtualizado={atualizarMarcos}/>
-                            <Text size="xs" c="dimmed">Criado em: {new Date(projeto.criadaEm).toLocaleString("pt-BR")}</Text>
-                            <Text size="xs" c="dimmed">Última atualização: {new Date(projeto.atualizadaEm).toLocaleString("pt-BR")}</Text>
+                            <Text size="xs" c="dimmed">{ui("Criado em:")}{" "}{new Date(projeto.criadaEm).toLocaleString(regiaoInterface())}</Text>
+                            <Text size="xs" c="dimmed">{ui("Última atualização:")}{" "}{new Date(projeto.atualizadaEm).toLocaleString(regiaoInterface())}</Text>
                         </>}
-                        <Group justify="flex-end"><Button size="xs" variant="light" onClick={() => navigate(`/portal/mensagens?projeto=${encodeURIComponent(projeto.id)}`, {state: {voltarPara: location.pathname + location.search}})}>Conversa do projeto</Button></Group>
+                        <Group justify="flex-end"><Button size="xs" variant="light" onClick={() => navigate(`/portal/mensagens?projeto=${encodeURIComponent(projeto.id)}`, {state: {voltarPara: location.pathname + location.search}})}>{ui("Conversa do projeto")}</Button></Group>
                     </Stack>
                 </Card>
             ))}

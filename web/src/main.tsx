@@ -1,3 +1,5 @@
+import "./i18n";
+import { ProvedorIdioma } from "./components/ProvedorIdioma";
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ProvedorAparencia } from './components/ProvedorAparencia';
@@ -22,9 +24,11 @@ import './index.css';
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <ProvedorAparencia>
-        <App />
-      </ProvedorAparencia>
+      <ProvedorIdioma>
+        <ProvedorAparencia>
+          <App />
+        </ProvedorAparencia>
+      </ProvedorIdioma>
     </BrowserRouter>
   </StrictMode>,
 )

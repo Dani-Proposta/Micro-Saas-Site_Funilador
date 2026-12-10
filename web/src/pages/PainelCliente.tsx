@@ -1,3 +1,6 @@
+import { EscolhaMoedaInicial } from "../components/EscolhaMoedaInicial";
+import { traduzirErroPainel } from "../i18n/errosPainel";
+import { useTranslation } from "react-i18next";
 import { AssinaturaAteliezinho } from "../components/AssinaturaAteliezinho";
 import { apiFetch } from "../lib/api-fetch";
 import { NavegacaoExpressiva } from "../components/expressivo/NavegacaoExpressiva";
@@ -32,12 +35,13 @@ type Cliente = {
 };
 
 export function PainelCliente() {
+    const {t} = useTranslation("shell");
 
     const { data: sessao, isPending, error } = authClient.useSession();
 
-    if (isPending) return <Carregamento tipo="sessao" texto="Verificando sessão..."/>;
+    if (isPending) return <Carregamento tipo="sessao" texto={t("checkingSession")}/>;
 
-    if (error) return <Text>Não foi possível verificar sua sessão.</Text>;
+    if (error) return <Text>{t("sessionError")}</Text>;
 
     if (!sessao) return <Navigate to="/login" replace/>;
 
@@ -45,12 +49,13 @@ export function PainelCliente() {
 
     if (papeis.includes("admin")) return <Navigate to="/" replace/>;
 
-    if (!papeis.includes("user")) return <Text>Você não possui acesso ao portal.</Text>;
+    if (!papeis.includes("user")) return <Text>{t("portalDenied")}</Text>;
 
     return <PortalCliente key={sessao.user.id}/>;
 }
 
 function PortalCliente() {
+    const {t} = useTranslation("shell");
 
     const [opened, { toggle, close, open }] = useDisclosure(false);
     const {aparencia} = useAparencia();
@@ -123,7 +128,7 @@ function PortalCliente() {
             <AppShell.Header className={classes.header}>
                 <div className={classes.headerInner}>
                     <Group gap="xs" wrap="nowrap" className={classes.headerIdentity}>
-                        <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label="Menu de navegação" aria-expanded={opened} aria-haspopup={moderno ? "dialog" : undefined}/>
+                        <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label={t("navMenu")} aria-expanded={opened} aria-haspopup={moderno ? "dialog" : undefined}/>
                         <MarcaPainel lado="cliente"/><NavegacaoExpressiva lado="cliente" naoLidas={mensagensNaoLidas} local="header" foco={foco}/>
                     </Group>
                     <Group gap="xs" wrap="nowrap" className={classes.headerActions}>
@@ -141,12 +146,13 @@ function PortalCliente() {
       <AppShell.Main ref={mainRef} className={classes.main}>
                 <Stack gap="md">
 
-                    {erroSaida && <Alert color="red">{erroSaida}</Alert>}
-                    {carregando && <Carregamento tipo="detalhes" texto="Carregando sua conta..." quantidade={2}/>}
-                    {erro && <Alert color="red">{erro}</Alert>}
+                    {cliente && <EscolhaMoedaInicial key={cliente.id} clienteId={cliente.id}/>}
+                    {erroSaida && <Alert color="red">{traduzirErroPainel(erroSaida, t)}</Alert>}
+                    {carregando && <Carregamento tipo="detalhes" texto={t("loadingYourAccount")} quantidade={2}/>}
+                    {erro && <Alert color="red">{traduzirErroPainel(erro, t)}</Alert>}
 
                 {cliente && (
-                    <Suspense fallback={<Carregamento texto="Carregando página..."/>}>
+                    <Suspense fallback={<Carregamento texto={t("loadingPage")}/>}>
                     <Routes>
                         <Route index element={<DashboardCliente key={cliente.id} cliente={cliente} mensagensNaoLidas={mensagensNaoLidas}/>}/>
                         <Route path="projetos" element={<MeusProjetos/>}/>

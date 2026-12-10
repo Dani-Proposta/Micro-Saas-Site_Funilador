@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { Card, Group, SegmentedControl, Text, Title } from "@mantine/core";
 import { motion } from "motion/react";
@@ -34,15 +35,17 @@ export function CartaoRegistro({children, className, tipo, estado}: {children:Re
 
     const reduzir = useMovimentoReduzido();
     const moderno = aparencia.estilo === "moderno" || expressivo;
+    const ponteiro = useRef("");
     if (!moderno) return <Card withBorder padding="sm" className={className}>{children}</Card>;
     function abrirCartao(evento: MouseEvent<HTMLDivElement>) {
+        if ((ponteiro.current && ponteiro.current !== "mouse") || window.matchMedia("(hover: none) and (pointer: coarse)").matches) return;
         const alvo = evento.target;
         if (!(alvo instanceof Element) || !evento.currentTarget.contains(alvo)) return;
-        if (evento.button !== 0 || alvo.closest('button,a,input,select,textarea,label,[role="button"],[role="combobox"],[contenteditable], [data-no-card-click]')) return;
+        if (evento.button !== 0 || alvo.closest('button,a,input,select,textarea,label,summary,details,[role="button"],[role="combobox"],[contenteditable], [data-no-card-click]')) return;
         if (window.getSelection()?.toString()) return;
         evento.currentTarget.querySelector<HTMLButtonElement>("button.funilador-abrir-cartao:not(:disabled)")?.click();
     }
-    return <Card component={motion.div} onClick={abrirCartao} withBorder padding="sm" className={`${className} funilador-cartao-moderno`} data-tipo-registro={tipo} data-ex-estado={expressivo ? estado : undefined}
+    return <Card component={motion.div} onPointerDown={e=>{ponteiro.current=e.pointerType;}} onClick={abrirCartao} withBorder padding="sm" className={`${className} funilador-cartao-moderno`} data-tipo-registro={tipo} data-ex-estado={expressivo ? estado : undefined}
         layout={reduzir || expressivo ? false : "position"} initial={reduzir ? false : expressivo ? {opacity:0} : {opacity:0, y:6}} animate={expressivo ? {opacity:1} : {opacity:1,y:0}} transition={{duration:reduzir?0:expressivo ? .48 : .26,ease:[.22,1,.36,1]}}>{children}</Card>;
 }
 

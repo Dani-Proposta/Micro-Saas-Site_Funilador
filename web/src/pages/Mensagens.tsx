@@ -1,3 +1,4 @@
+import { useInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { LinhaDeslizante } from "../components/expressivo/LinhaDeslizante";
 import chat from "../styles/Chat.module.css";
@@ -54,6 +55,7 @@ export function Mensagens(opcoes: OpcoesChat) {
 }
 
 function CentralMensagens({foco, alternarFoco}: OpcoesChat) {
+    const ui = useInterface();
     const [listaRecolhida, setListaRecolhida] = useState(false);
     const location = useLocation();
     const navigate = useNavigate();
@@ -225,10 +227,10 @@ function CentralMensagens({foco, alternarFoco}: OpcoesChat) {
 
     return (
         <Stack gap={4} className={`${classes.chatPagina} ${chat.pagina}`} data-chat-mobile="true" data-selecionada={!!conversaSelecionada} data-lista-recolhida={!!conversaSelecionada && listaRecolhida}>
-            <Group justify="space-between" gap="xs" className={chat.topo}><Title order={1} className={estrutura.heading}>Central de mensagens</Title>{voltarPara && <Button variant="subtle" size="xs" onClick={() => navigate(voltarPara, {state: origemAnterior ?? (voltarPara.startsWith("/projetos/") ? {voltarPara: origemProjeto} : undefined)})}>← Voltar à origem</Button>}<ControleChat foco={foco} alternarFoco={alternarFoco}/></Group>
-            {!carregando && !erro && escolha === undefined && clienteAlvo && !conversaAtalho && <Alert color="gray" title={projetoAlvo ? "Conversa do projeto" : "Conversa Geral"}>{clienteAtalho && projetoAlvo ? <Stack gap="xs"><Text size="sm">Este projeto ainda não possui uma conversa.</Text>{location.state?.projetoArquivado ? <Text size="sm">Restaure o projeto para criar uma conversa.</Text> : <Button size="xs" onClick={() => {setProjetoCriacao(projetoAlvo); setClienteCriacao(clienteAtalho);}}>Criar conversa do projeto</Button>}</Stack> : "Não foi possível localizar a conversa solicitada."}</Alert>}
-            {pedidosPendentes > 0 && <Alert color="yellow"><Group justify="space-between" gap="xs"><Text size="sm">{pedidosPendentes} pedido(s) de reabertura pendente(s).</Text>{!arquivadas && <Button variant="light" color="yellow" size="compact-xs" onClick={() => alternarVisualizacao("arquivadas")}>Ver pedidos</Button>}</Group></Alert>}
-            {erro && <Alert color="red">{erro}</Alert>}
+            <Group justify="space-between" gap="xs" className={chat.topo}><Title order={1} className={estrutura.heading}>{ui("Central de mensagens")}</Title>{voltarPara && <Button variant="subtle" size="xs" onClick={() => navigate(voltarPara, {state: origemAnterior ?? (voltarPara.startsWith("/projetos/") ? {voltarPara: origemProjeto} : undefined)})}>{ui("← Voltar à origem")}</Button>}<ControleChat foco={foco} alternarFoco={alternarFoco}/></Group>
+            {!carregando && !erro && escolha === undefined && clienteAlvo && !conversaAtalho && <Alert color="gray" title={projetoAlvo ? ui("Conversa do projeto") : ui("Conversa Geral")}>{clienteAtalho && projetoAlvo ? <Stack gap="xs"><Text size="sm">{ui("Este projeto ainda não possui uma conversa.")}</Text>{location.state?.projetoArquivado ? <Text size="sm">{ui("Restaure o projeto para criar uma conversa.")}</Text> : <Button size="xs" onClick={() => {setProjetoCriacao(projetoAlvo); setClienteCriacao(clienteAtalho);}}>{ui("Criar conversa do projeto")}</Button>}</Stack> : ui("Não foi possível localizar a conversa solicitada.")}</Alert>}
+            {pedidosPendentes > 0 && <Alert color="yellow"><Group justify="space-between" gap="xs"><Text size="sm">{pedidosPendentes} {ui("pedido(s) de reabertura pendente(s).")}</Text>{!arquivadas && <Button variant="light" color="yellow" size="compact-xs" onClick={() => alternarVisualizacao("arquivadas")}>{ui("Ver pedidos")}</Button>}</Group></Alert>}
+            {erro && <Alert color="red">{ui(erro ?? "")}</Alert>}
             {clienteCriacao && (
                 <NovaConversa
                     key={clienteCriacao.clienteId}
@@ -267,7 +269,7 @@ function CentralMensagens({foco, alternarFoco}: OpcoesChat) {
                             <FiltroConversas value={arquivadas ? "arquivadas" : "ativas"} onChange={alternarVisualizacao} opcoes={[{label: "Ativas", value: "ativas", quantidade: naoLidasAtivas}, {label: "Arquivadas", value: "arquivadas", quantidade: naoLidasArquivadas}]}/>
 
                             <TextInput
-                                leftSection={<IconeChat nome="busca"/>} placeholder="Buscar cliente ou conversa..." aria-label="Buscar cliente ou conversa" size="sm"
+                                leftSection={<IconeChat nome="busca"/>} placeholder={ui("Buscar cliente ou conversa...")} aria-label={ui("Buscar cliente ou conversa")} size="sm"
                                 value={busca}
                                 onChange={(evento) => setBusca(evento.currentTarget.value)}
                             />
@@ -278,14 +280,13 @@ function CentralMensagens({foco, alternarFoco}: OpcoesChat) {
                                 <Stack gap={4}>
                                     {carregando && (
                                         <Center>
-                                            <Carregamento tipo="compacto" texto="Carregando conversas..."/>
+                                            <Carregamento tipo="compacto" texto={ui("Carregando conversas...")}/>
                                         </Center>
                                     )}
 
                                     {!carregando && !erro && clientesFiltrados.length === 0 && (
                                         <Text size="sm" c="dimmed">
-                                            Nenhum cliente encontrado.
-                                        </Text>
+                                            {ui("Nenhum cliente encontrado.")}</Text>
                                     )}
 
                                     {clientesFiltrados.map((cliente) => (
@@ -299,7 +300,7 @@ function CentralMensagens({foco, alternarFoco}: OpcoesChat) {
                                                 <NavLink
                                                     label={<Group justify="space-between" wrap="nowrap" gap={4}><Text title={cliente.clienteNome} className={classes.chatTitulo} size="sm" fw={totalNaoLidas(cliente.conversas) ? 700 : 400}>{cliente.clienteNome}</Text>{totalNaoLidas(cliente.conversas) > 0 && <Badge color="red" size="sm">{totalNaoLidas(cliente.conversas)}</Badge>}</Group>}
                                                     leftSection={<IconeChat nome="cliente"/>}
-                                                    description={`${cliente.conversas.length} conversa(s)${cliente.conversas.some(c => c.reabertura?.status === "pendente") ? ` · ${cliente.conversas.filter(c => c.reabertura?.status === "pendente").length} pedido(s)` : ""}`}
+                                                    description={`${cliente.conversas.length} ${ui(cliente.conversas.length === 1 ? "conversa" : "conversas")}${cliente.conversas.some(c => c.reabertura?.status === "pendente") ? ` · ${cliente.conversas.filter(c => c.reabertura?.status === "pendente").length} ${ui(cliente.conversas.filter(c => c.reabertura?.status === "pendente").length === 1 ? "pedido" : "pedidos")}` : ""}`}
                                                     opened={!!busca.trim() || expandidos.includes(cliente.clienteId) || (escolha === undefined && !!conversaAlvo && cliente.clienteId === clienteAtalho?.clienteId)}
                                                     onChange={() => alternarCliente(cliente.clienteId)}
                                                     childrenOffset={12}
@@ -308,7 +309,7 @@ function CentralMensagens({foco, alternarFoco}: OpcoesChat) {
                                                         <LinhaDeslizante key={conversa.id} acoes={conversa.tipo === "geral" ? [] : arquivadas ? [{rotulo:"Restaurar",executar:()=>setConversaArquivo({conversa,acao:"restaurar"})}] : [{rotulo:"Renomear",executar:()=>setConversaEdicao(conversa)},{rotulo:"Arquivar",executar:()=>setConversaArquivo({conversa,acao:"arquivar"})}]} abrir={()=>{setConversaId(conversa.id);setExpandidos(anteriores=>anteriores.includes(cliente.clienteId)?anteriores:[...anteriores,cliente.clienteId]);}}><NavLink
                                                             label={<Group justify="space-between" wrap="nowrap" gap={4}><Text title={conversa.titulo} className={classes.chatTitulo} size="sm" fw={conversa.naoLidas ? 700 : 400}>{conversa.titulo}</Text>{!!conversa.naoLidas && <Badge color="red" size="sm">{conversa.naoLidas}</Badge>}</Group>}
                                                             leftSection={<IconeChat nome={conversa.tipo}/>}
-                                                            description={conversa.reabertura?.status === "pendente" ? `${tipoConversa[conversa.tipo].label} · Reabertura solicitada` : tipoConversa[conversa.tipo].label}
+                                                            description={conversa.reabertura?.status === "pendente" ? `${ui(tipoConversa[conversa.tipo].label)} · ${ui("Reabertura solicitada")}` : ui(tipoConversa[conversa.tipo].label)}
                                                             active={conversaId === conversa.id}
                                                             onClick={() => {setConversaId(conversa.id); setExpandidos(anteriores => anteriores.includes(cliente.clienteId) ? anteriores : [...anteriores, cliente.clienteId]);}}
                                                         /></LinhaDeslizante>
@@ -347,13 +348,13 @@ function CentralMensagens({foco, alternarFoco}: OpcoesChat) {
                                         <ControleChat voltar={() => {setAbaArquivadas(arquivadas); setConversaId(null);}} listaRecolhida={listaRecolhida} alternarLista={() => setListaRecolhida(v => !v)}/>
                                         <Stack gap={0} miw={0}><Title order={4} className={chat.titulo}>{clienteSelecionado.clienteNome}</Title><Text size="xs" c="dimmed" className={chat.subtitulo}>{conversaSelecionada.titulo}</Text></Stack>
                                     </Group>}
-                                    estadoConversa={<><Badge size="sm" color={tipoConversa[conversaSelecionada.tipo].color}>{tipoConversa[conversaSelecionada.tipo].label}</Badge>{conversaSelecionada.arquivadaEm && <Badge size="sm" color="gray">Arquivada</Badge>}</>}
-                                    acoesConversa={conversaSelecionada.tipo !== "geral" ? <><Menu.Label>Organização</Menu.Label>{arquivadas ? <Menu.Item leftSection={<IconeChat nome="restaurar"/>} color="green" onClick={() => setConversaArquivo({conversa: conversaSelecionada, acao: "restaurar"})}>Restaurar conversa</Menu.Item> : <><Menu.Item leftSection={<IconeChat nome="editar"/>} onClick={() => setConversaEdicao(conversaSelecionada)}>Renomear conversa</Menu.Item><Menu.Item leftSection={<IconeChat nome="arquivo"/>} onClick={() => setConversaArquivo({conversa: conversaSelecionada, acao: "arquivar"})}>Arquivar conversa</Menu.Item></>}</> : null}
+                                    estadoConversa={<><Badge size="sm" color={tipoConversa[conversaSelecionada.tipo].color}>{ui(tipoConversa[conversaSelecionada.tipo].label)}</Badge>{conversaSelecionada.arquivadaEm && <Badge size="sm" color="gray">{ui("Arquivada")}</Badge>}</>}
+                                    acoesConversa={conversaSelecionada.tipo !== "geral" ? <><Menu.Label>{ui("Organização")}</Menu.Label>{arquivadas ? <Menu.Item leftSection={<IconeChat nome="restaurar"/>} color="green" onClick={() => setConversaArquivo({conversa: conversaSelecionada, acao: "restaurar"})}>{ui("Restaurar conversa")}</Menu.Item> : <><Menu.Item leftSection={<IconeChat nome="editar"/>} onClick={() => setConversaEdicao(conversaSelecionada)}>{ui("Renomear conversa")}</Menu.Item><Menu.Item leftSection={<IconeChat nome="arquivo"/>} onClick={() => setConversaArquivo({conversa: conversaSelecionada, acao: "arquivar"})}>{ui("Arquivar conversa")}</Menu.Item></>}</> : null}
                                     acoesArquivada={conversaSelecionada.arquivadaEm && <ReaberturaConversa key={conversaSelecionada.id} conversaId={conversaSelecionada.id} pedido={conversaSelecionada.reabertura} lado="admin" onAlterado={(pedido, restaurada) => atualizarPedido(conversaSelecionada.id, pedido, restaurada)} onAtualizar={atualizarConversas}/>}
                             />
                         ) : (
                             <Center style={{flex: 1, minHeight: 0}}>
-                                <Stack align="center" gap="xs" p="md"><Text fw={600}>Suas conversas</Text><Text c="dimmed" size="sm" ta="center">Selecione uma conversa na lista para começar.</Text></Stack>
+                                <Stack align="center" gap="xs" p="md"><Text fw={600}>{ui("Suas conversas")}</Text><Text c="dimmed" size="sm" ta="center">{ui("Selecione uma conversa na lista para começar.")}</Text></Stack>
                             </Center>
                         )}
                     </Card>
@@ -374,6 +375,7 @@ function NovaConversa({
     onClose: () => void;
     onCriada: (conversa: Conversa) => void;
 }) {
+    const ui = useInterface();
     const [tipo, setTipo] = useState<"avulsa" | "projeto">(projetoInicial ? "projeto" : "avulsa");
     const [titulo, setTitulo] = useState("");
     const [projetoId, setProjetoId] = useState<string | null>(projetoInicial);
@@ -466,7 +468,7 @@ function NovaConversa({
         <Modal
             opened
             onClose={onClose}
-            title="Nova conversa"
+            title={ui("Nova conversa")}
             centered
             closeOnEscape={!enviando}
             closeOnClickOutside={!enviando}
@@ -474,11 +476,11 @@ function NovaConversa({
         >
             <Stack gap="md">
                 <Text size="sm" c="dimmed">
-                    Cliente: {cliente.clienteNome}
+                    {ui("Cliente:")}{" "}{cliente.clienteNome}
                 </Text>
 
                 <Radio.Group
-                    label="Tipo de conversa"
+                    label={ui("Tipo de conversa")}
                     value={tipo}
                     onChange={(valor) => {
                         setTipo(valor === "projeto" ? "projeto" : "avulsa");
@@ -489,10 +491,10 @@ function NovaConversa({
                     }}
                 >
                     <Stack gap="xs" mt="xs">
-                        <Radio value="avulsa" label="Conversa avulsa" disabled={enviando} />
+                        <Radio value="avulsa" label={ui("Conversa avulsa")} disabled={enviando} />
                         <Radio
                             value="projeto"
-                            label="Conversa de projeto"
+                            label={ui("Conversa de projeto")}
                             disabled={enviando}
                         />
                     </Stack>
@@ -500,8 +502,8 @@ function NovaConversa({
 
                 {tipo === "avulsa" && (
                     <TextInput
-                        label="Título"
-                        placeholder="Ex.: Orçamento adicional"
+                        label={ui("Título")}
+                        placeholder={ui("Ex.: Orçamento adicional")}
                         value={titulo}
                         onChange={(evento) => setTitulo(evento.currentTarget.value)}
                         maxLength={150}
@@ -512,20 +514,20 @@ function NovaConversa({
 
                 {tipo === "projeto" && (
                     <Stack gap="xs">
-                        {projetos === null && !erroProjetos && <Carregamento tipo="compacto" texto="Carregando projetos..."/>}
-                        {erroProjetos && <Alert color="red">{erroProjetos}</Alert>}
+                        {projetos === null && !erroProjetos && <Carregamento tipo="compacto" texto={ui("Carregando projetos...")}/>}
+                        {erroProjetos && <Alert color="red">{ui(erroProjetos ?? "")}</Alert>}
 
                         {projetos !== null && !erroProjetos && (
                             <Select
-                                label="Projeto"
-                                placeholder="Selecione um projeto"
+                                label={ui("Projeto")}
+                                placeholder={ui("Selecione um projeto")}
                                 data={projetosDisponiveis.map((projeto) => ({
                                     value: projeto.id,
                                     label: projeto.titulo,
                                 }))}
                                 value={projetoId}
                                 onChange={setProjetoId}
-                                nothingFoundMessage="Nenhum projeto disponível"
+                                nothingFoundMessage={ui("Nenhum projeto disponível")}
                                 searchable
                                 disabled={enviando}
                                 required
@@ -534,26 +536,22 @@ function NovaConversa({
 
                         {projetos !== null && projetosDisponiveis.length === 0 && (
                             <Text size="xs" c="dimmed">
-                                Este cliente não possui projetos disponíveis para novas
-                                conversas.
-                            </Text>
+                                {ui("Este cliente não possui projetos disponíveis para novas\r\n                                conversas.")}</Text>
                         )}
                     </Stack>
                 )}
 
-                {erro && <Alert color="red">{erro}</Alert>}
+                {erro && <Alert color="red">{ui(erro ?? "")}</Alert>}
 
                 <Group justify="flex-end">
                     <Button variant="default" disabled={enviando} onClick={onClose}>
-                        Cancelar
-                    </Button>
+                        {ui("Cancelar")}</Button>
                     <Button
                         loading={enviando}
                         disabled={tipo === "avulsa" ? !titulo.trim() : !projetoValido}
                         onClick={() => void criarConversa()}
                     >
-                        Criar conversa
-                    </Button>
+                        {ui("Criar conversa")}</Button>
                 </Group>
             </Stack>
         </Modal>
@@ -569,6 +567,7 @@ function RenomearConversa({
     onClose: () => void;
     onRenomeada: (titulo: string) => void;
 }) {
+    const ui = useInterface();
     const [titulo, setTitulo] = useState(conversa.titulo);
     const [enviando, setEnviando] = useState(false);
     const [erro, setErro] = useState<string | null>(null);
@@ -607,7 +606,7 @@ function RenomearConversa({
         <Modal
             opened
             onClose={onClose}
-            title="Renomear conversa"
+            title={ui("Renomear conversa")}
             centered
             closeOnEscape={!enviando}
             closeOnClickOutside={!enviando}
@@ -615,7 +614,7 @@ function RenomearConversa({
         >
             <Stack gap="md">
                 <TextInput
-                    label="Título da conversa"
+                    label={ui("Título da conversa")}
                     value={titulo}
                     onChange={(evento) => setTitulo(evento.currentTarget.value)}
                     maxLength={150}
@@ -623,19 +622,17 @@ function RenomearConversa({
                     required
                 />
 
-                {erro && <Alert color="red">{erro}</Alert>}
+                {erro && <Alert color="red">{ui(erro ?? "")}</Alert>}
 
                 <Group justify="flex-end">
                     <Button variant="default" disabled={enviando} onClick={onClose}>
-                        Cancelar
-                    </Button>
+                        {ui("Cancelar")}</Button>
                     <Button
                         loading={enviando}
                         disabled={!titulo.trim() || titulo.trim() === conversa.titulo}
                         onClick={() => void renomear()}
                     >
-                        Salvar
-                    </Button>
+                        {ui("Salvar")}</Button>
                 </Group>
             </Stack>
         </Modal>
@@ -653,6 +650,7 @@ function AlterarArquivamento({
     onClose: () => void;
     onConcluido: (arquivadaEm: string | null) => void;
 }) {
+    const ui = useInterface();
     const [enviando, setEnviando] = useState(false);
     const [erro, setErro] = useState<string | null>(null);
 
@@ -693,7 +691,7 @@ function AlterarArquivamento({
         <Modal
             opened
             onClose={onClose}
-            title={arquivando ? "Arquivar conversa" : "Restaurar conversa"}
+            title={arquivando ? ui("Arquivar conversa") : ui("Restaurar conversa")}
             centered
             closeOnEscape={!enviando}
             closeOnClickOutside={!enviando}
@@ -706,22 +704,21 @@ function AlterarArquivamento({
 
                 <Text size="sm">
                     {arquivando
-                        ? "A conversa será movida para as arquivadas. O histórico será preservado, mas não será possível enviar novas mensagens até restaurá-la."
-                        : "A conversa voltará à lista de ativas e poderá receber novas mensagens novamente."}
+                        ? ui("A conversa será movida para as arquivadas. O histórico será preservado, mas não será possível enviar novas mensagens até restaurá-la.")
+                        : ui("A conversa voltará à lista de ativas e poderá receber novas mensagens novamente.")}
                 </Text>
 
-                {erro && <Alert color="red">{erro}</Alert>}
+                {erro && <Alert color="red">{ui(erro ?? "")}</Alert>}
 
                 <Group justify="flex-end">
                     <Button variant="default" disabled={enviando} onClick={onClose}>
-                        Cancelar
-                    </Button>
+                        {ui("Cancelar")}</Button>
                     <Button
                         color={arquivando ? "gray" : "green"}
                         loading={enviando}
                         onClick={() => void confirmar()}
                     >
-                        {arquivando ? "Arquivar" : "Restaurar"}
+                        {arquivando ? ui("Arquivar") : ui("Restaurar")}
                     </Button>
                 </Group>
             </Stack>

@@ -1,3 +1,5 @@
+import { ReferenciasProjeto } from "../components/ReferenciasProjeto";
+import { useInterface, regiaoInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { useExpressivo } from "../lib/contextoAparencia";
 import { celebrarProjeto } from "../lib/celebrarProjeto";
@@ -47,6 +49,7 @@ const coresStatus: Record<Projeto["status"], string> = {
 };
 
 export function ProjetoDetalhes() {
+    const ui = useInterface();
     const expressivo=useExpressivo();
     const { id } = useParams();
     const navigate = useNavigate();
@@ -65,7 +68,7 @@ export function ProjetoDetalhes() {
         setAba(abaInicial);
     }
     const [projeto, setProjeto] = useState<Projeto | null>(null);
-    const atualizarMarcos = useCallback((dados: ResumoMarcos) => setProjeto(anterior => anterior && anterior.id === dados.id ? {...anterior, progresso: dados.progresso, modoProgresso: dados.modoProgresso, atualizadaEm: dados.atualizadaEm, valorAcordado: dados.valorAcordado, prazoAcordado: dados.prazoAcordado} : anterior), []);
+    const atualizarMarcos = useCallback((dados: ResumoMarcos) => setProjeto(anterior => anterior && anterior.id === dados.id ? {...anterior, progresso: dados.progresso, modoProgresso: dados.modoProgresso, atualizadaEm: dados.atualizadaEm, valorAcordado: dados.valorAcordado, prazoAcordado: dados.prazoAcordado, moeda: dados.moeda ?? anterior.moeda, moedaBloqueada:dados.moedaBloqueada??anterior.moedaBloqueada} : anterior), []);
     const [carregando, setCarregando] = useState(true);
     const [erro, setErro] = useState<string | null>(null);
 
@@ -231,10 +234,10 @@ export function ProjetoDetalhes() {
         return (
             <Stack>
                 <Alert color="red">
-                    {erro ?? "Projeto não encontrado"}
+                    {erro ?? ui("Projeto não encontrado")}
                 </Alert>
                 <Button variant="light" onClick={() => navigate(voltarPara, {state: origemAnterior})}>
-                    {rotuloVoltar}
+                    {ui(rotuloVoltar)}
                 </Button>
             </Stack>
         );
@@ -243,82 +246,82 @@ export function ProjetoDetalhes() {
     return (
         <Stack gap="md" className={classes.pagina}>
 
-            <Modal opened={editando} onClose={() => { if (!salvando) setEditando(false);}} title="Editar projeto" centered closeOnEscape={!salvando}closeOnClickOutside={!salvando} withCloseButton={!salvando}>
+            <Modal opened={editando} onClose={() => { if (!salvando) setEditando(false);}} title={ui("Editar projeto")} centered closeOnEscape={!salvando}closeOnClickOutside={!salvando} withCloseButton={!salvando}>
                 <Stack gap="md">
-                    <TextInput label="Título" required value={tituloEdicao} onChange={(event) => setTituloEdicao(event.currentTarget.value)}/>
-                    <Textarea label="Descrição" required autosize minRows={4} maxRows={10} value={descricaoEdicao} onChange={(event) => setDescricaoEdicao(event.currentTarget.value)}/> {erroEdicao && (<Alert color="red">{erroEdicao}</Alert>)}
+                    <TextInput label={ui("Título")} required value={tituloEdicao} onChange={(event) => setTituloEdicao(event.currentTarget.value)}/>
+                    <Textarea label={ui("Descrição")} required autosize minRows={4} maxRows={10} value={descricaoEdicao} onChange={(event) => setDescricaoEdicao(event.currentTarget.value)}/> {erroEdicao && (<Alert color="red">{ui(erroEdicao ?? "")}</Alert>)}
 
                     <Group justify="flex-end">
-                        <Button variant="default" disabled={salvando} onClick={() => setEditando(false)}>Cancelar</Button>
-                        <Button loading={salvando} onClick={() => void salvarEdicao()}>Salvar alterações</Button>
+                        <Button variant="default" disabled={salvando} onClick={() => setEditando(false)}>{ui("Cancelar")}</Button>
+                        <Button loading={salvando} onClick={() => void salvarEdicao()}>{ui("Salvar alterações")}</Button>
                     </Group>
                 </Stack>
             </Modal>
-            <Modal opened={confirmarArquivamento} onClose={() => {if (!processandoArquivo) {setConfirmarArquivamento(false);}}} title="Arquivar projeto" centered closeOnEscape={!processandoArquivo}closeOnClickOutside={!processandoArquivo} withCloseButton={!processandoArquivo}>
+            <Modal opened={confirmarArquivamento} onClose={() => {if (!processandoArquivo) {setConfirmarArquivamento(false);}}} title={ui("Arquivar projeto")} centered closeOnEscape={!processandoArquivo}closeOnClickOutside={!processandoArquivo} withCloseButton={!processandoArquivo}>
                 <Stack gap="md">
-                    <Text size="sm">Deseja arquivar este projeto? Ele deixará de aparecer na lista principal, mas suas informações serão preservadas. </Text>
-                        {erroArquivo && (<Alert color="red">{erroArquivo}</Alert>)}
+                    <Text size="sm">{ui("Deseja arquivar este projeto? Ele deixará de aparecer na lista principal, mas suas informações serão preservadas.")}{" "}</Text>
+                        {erroArquivo && (<Alert color="red">{ui(erroArquivo ?? "")}</Alert>)}
                         <Group justify="flex-end">
-                            <Button variant="default" disabled={processandoArquivo} onClick={() => setConfirmarArquivamento(false)}>Voltar</Button>
-                            <Button color="gray" loading={processandoArquivo} onClick={() => void alterarArquivamento("arquivar")}>Confirmar arquivamento</Button>
+                            <Button variant="default" disabled={processandoArquivo} onClick={() => setConfirmarArquivamento(false)}>{ui("Voltar")}</Button>
+                            <Button color="gray" loading={processandoArquivo} onClick={() => void alterarArquivamento("arquivar")}>{ui("Confirmar arquivamento")}</Button>
                         </Group>
                 </Stack>
             </Modal>
             <Group justify="space-between" align="start" className="funilador-projeto-hero" data-ex-estado={projeto.arquivadaEm ? "arquivado" : projeto.status}>
                 {expressivo && !projeto.arquivadaEm && projeto.status === "em_andamento" && projeto.progresso != null && Number.isFinite(projeto.progresso) && <span className="ex-hero-progress-fill" aria-hidden="true" style={{width:`${Math.max(0,Math.min(100,projeto.progresso))}%`}}><span/></span>}
                 <Stack gap="xs" style={{ minWidth: 0, flex: "1 1 220px" }}>
-                    <Button variant="subtle" size="xs" style={{alignSelf: "flex-start"}} onClick={() => navigate(voltarPara, {state: origemAnterior})}> ← {rotuloVoltar}</Button>
-                    <Group gap="sm" wrap="nowrap" className="funilador-projeto-identidade"><IconeModerno nome="projetos" tamanho={30}/><Stack gap={3} miw={0}><Text size="xs" className="funilador-sobretitulo">Projeto · {nomesStatus[projeto.status]}</Text><Title order={1} className={estrutura.heading} style={{ overflowWrap: "anywhere" }}>{projeto.titulo}</Title>{expressivo && <span className="ex-hero-progresso-label">{projeto.progresso == null ? "Progresso não definido" : <>Progresso · <strong><NumeroModerno valor={projeto.progresso} percentual/></strong></>}</span>}</Stack></Group>
+                    <Button variant="subtle" size="xs" style={{alignSelf: "flex-start"}} onClick={() => navigate(voltarPara, {state: origemAnterior})}> ← {ui(rotuloVoltar)}</Button>
+                    <Group gap="sm" wrap="nowrap" className="funilador-projeto-identidade"><IconeModerno nome="projetos" tamanho={30}/><Stack gap={3} miw={0}><Text size="xs" className="funilador-sobretitulo">{ui("Projeto ·")}{" "}{ui(nomesStatus[projeto.status])}</Text><Title order={1} className={estrutura.heading} style={{ overflowWrap: "anywhere" }}>{projeto.titulo}</Title>{expressivo && <span className="ex-hero-progresso-label">{projeto.progresso == null ? ui("Progresso não definido") : <>{ui("Progresso ·")}{" "}<strong><NumeroModerno valor={projeto.progresso} percentual/></strong></>}</span>}</Stack></Group>
                 </Stack>
 
                 {expressivo ? <div className="ex-projeto-controles">
                 <Group gap="xs" wrap="wrap" className="funilador-projeto-acoes">
-                    <Button size="xs" onClick={() => navigate(caminhoMensagens(projeto.clienteId, projeto.id), {state: {...registrarOrigem(`/projetos/${projeto.id}`, location.state), projetoArquivado: !!projeto.arquivadaEm}})}>Conversa do projeto</Button>
-                    {!projeto.arquivadaEm && (<Button size="xs" variant="light" onClick={abrirEdicao}>Editar</Button>)}
-                    {projeto.arquivadaEm ? (<Button size="xs" variant="light" color="green" loading={processandoArquivo} onClick={() => void alterarArquivamento("restaurar")}>Restaurar</Button>) : (<Button size="xs" variant="light" color="gray" disabled={alterandoStatus} onClick={() => {setErroArquivo(null); setConfirmarArquivamento(true);}}>Arquivar</Button>)}
+                    <Button size="xs" onClick={() => navigate(caminhoMensagens(projeto.clienteId, projeto.id), {state: {...registrarOrigem(`/projetos/${projeto.id}`, location.state), projetoArquivado: !!projeto.arquivadaEm}})}>{ui("Conversa do projeto")}</Button>
+                    {!projeto.arquivadaEm && (<Button size="xs" variant="light" onClick={abrirEdicao}>{ui("Editar")}</Button>)}
+                    {projeto.arquivadaEm ? (<Button size="xs" variant="light" color="green" loading={processandoArquivo} onClick={() => void alterarArquivamento("restaurar")}>{ui("Restaurar")}</Button>) : (<Button size="xs" variant="light" color="gray" disabled={alterandoStatus} onClick={() => {setErroArquivo(null); setConfirmarArquivamento(true);}}>{ui("Arquivar")}</Button>)}
                 </Group>
                 <Group gap="xs" wrap="wrap" className="ex-projeto-status" data-ex-estado={projeto.arquivadaEm ? "arquivado" : projeto.status}>
-                    {projeto.arquivadaEm && (<Badge color="gray">Arquivado</Badge>)}
-                    {projeto.arquivadaEm ? <Badge color={coresStatus[projeto.status]}>{nomesStatus[projeto.status]}</Badge> : <Select aria-label="Status do projeto" size="xs" w={150} allowDeselect={false} value={projeto.status} disabled={alterandoStatus || processandoArquivo || confirmarArquivamento} data={Object.entries(nomesStatus).map(([value, label]) => ({value, label}))} onChange={valor => {if (valor === "planejado" || valor === "em_andamento" || valor === "concluido" || valor === "cancelado") void alterarStatus(valor);}}/>}
+                    {projeto.arquivadaEm && (<Badge color="gray">{ui("Arquivado")}</Badge>)}
+                    {projeto.arquivadaEm ? <Badge color={coresStatus[projeto.status]}>{ui(nomesStatus[projeto.status])}</Badge> : <Select aria-label={ui("Status do projeto")} size="xs" w={150} allowDeselect={false} value={projeto.status} disabled={alterandoStatus || processandoArquivo || confirmarArquivamento} data={Object.entries(nomesStatus).map(([value, label]) => ({value, label:ui(label)}))} onChange={valor => {if (valor === "planejado" || valor === "em_andamento" || valor === "concluido" || valor === "cancelado") void alterarStatus(valor);}}/>}
                 </Group>
                 </div> : <Group gap="xs" wrap="wrap" className="funilador-projeto-acoes">
-                    <Button size="xs" onClick={() => navigate(caminhoMensagens(projeto.clienteId, projeto.id), {state: {...registrarOrigem(`/projetos/${projeto.id}`, location.state), projetoArquivado: !!projeto.arquivadaEm}})}>Conversa do projeto</Button>
-                    {projeto.arquivadaEm && (<Badge color="gray">Arquivado</Badge>)}
-                    {projeto.arquivadaEm ? <Badge color={coresStatus[projeto.status]}>{nomesStatus[projeto.status]}</Badge> : <Select aria-label="Status do projeto" size="xs" w={150} allowDeselect={false} value={projeto.status} disabled={alterandoStatus || processandoArquivo || confirmarArquivamento} data={Object.entries(nomesStatus).map(([value, label]) => ({value, label}))} onChange={valor => {if (valor === "planejado" || valor === "em_andamento" || valor === "concluido" || valor === "cancelado") void alterarStatus(valor);}}/>}
-                    {!projeto.arquivadaEm && (<Button size="xs" variant="light" onClick={abrirEdicao}>Editar</Button>)}
-                    {projeto.arquivadaEm ? (<Button size="xs" variant="light" color="green" loading={processandoArquivo} onClick={() => void alterarArquivamento("restaurar")}>Restaurar</Button>) : (<Button size="xs" variant="light" color="gray" disabled={alterandoStatus} onClick={() => {setErroArquivo(null); setConfirmarArquivamento(true);}}>Arquivar</Button>)}
+                    <Button size="xs" onClick={() => navigate(caminhoMensagens(projeto.clienteId, projeto.id), {state: {...registrarOrigem(`/projetos/${projeto.id}`, location.state), projetoArquivado: !!projeto.arquivadaEm}})}>{ui("Conversa do projeto")}</Button>
+                    {projeto.arquivadaEm && (<Badge color="gray">{ui("Arquivado")}</Badge>)}
+                    {projeto.arquivadaEm ? <Badge color={coresStatus[projeto.status]}>{ui(nomesStatus[projeto.status])}</Badge> : <Select aria-label={ui("Status do projeto")} size="xs" w={150} allowDeselect={false} value={projeto.status} disabled={alterandoStatus || processandoArquivo || confirmarArquivamento} data={Object.entries(nomesStatus).map(([value, label]) => ({value, label:ui(label)}))} onChange={valor => {if (valor === "planejado" || valor === "em_andamento" || valor === "concluido" || valor === "cancelado") void alterarStatus(valor);}}/>}
+                    {!projeto.arquivadaEm && (<Button size="xs" variant="light" onClick={abrirEdicao}>{ui("Editar")}</Button>)}
+                    {projeto.arquivadaEm ? (<Button size="xs" variant="light" color="green" loading={processandoArquivo} onClick={() => void alterarArquivamento("restaurar")}>{ui("Restaurar")}</Button>) : (<Button size="xs" variant="light" color="gray" disabled={alterandoStatus} onClick={() => {setErroArquivo(null); setConfirmarArquivamento(true);}}>{ui("Arquivar")}</Button>)}
                 </Group>}
 
             </Group>
 
-            {erroStatus && <Alert color="red">{erroStatus}</Alert>}
-            {erroArquivo && !confirmarArquivamento && (<Alert color="red">{erroArquivo}</Alert>)}
+            {erroStatus && <Alert color="red">{ui(erroStatus ?? "")}</Alert>}
+            {erroArquivo && !confirmarArquivamento && (<Alert color="red">{ui(erroArquivo ?? "")}</Alert>)}
             
-            <div className={`${classes.dados} funilador-projeto-metricas`}><div><IconeModerno nome="financeiro" tamanho={22}/><Text size="xs" c="dimmed">Valor acordado</Text><Text size="sm" fw={600}>{<NumeroModerno valor={projeto.valorAcordado} moeda/>}</Text></div><div><IconeModerno nome="calendario" tamanho={22}/><Text size="xs" c="dimmed">Prazo acordado</Text><Text size="sm" fw={600}>{formatarPrazo(projeto.prazoAcordado)}</Text></div><div><IconeModerno nome="grafico" tamanho={22}/><Text size="xs" c="dimmed">Progresso</Text><Text size="sm" fw={600}>{projeto.progresso == null ? "Não definido" : <NumeroModerno valor={projeto.progresso} percentual/>}</Text></div></div>
+            <div className={`${classes.dados} funilador-projeto-metricas`}><div><IconeModerno nome="financeiro" tamanho={22}/><Text size="xs" c="dimmed">{ui("Valor acordado")}</Text><Text size="sm" fw={600}>{<NumeroModerno valor={projeto.valorAcordado} moeda codigoMoeda={projeto.moeda ?? "BRL"}/>}</Text></div><div><IconeModerno nome="calendario" tamanho={22}/><Text size="xs" c="dimmed">{ui("Prazo acordado")}</Text><Text size="sm" fw={600}>{formatarPrazo(projeto.prazoAcordado)}</Text></div><div><IconeModerno nome="grafico" tamanho={22}/><Text size="xs" c="dimmed">{ui("Progresso")}</Text><Text size="sm" fw={600}>{projeto.progresso == null ? ui("Não definido") : <NumeroModerno valor={projeto.progresso} percentual/>}</Text></div></div>
             <Tabs value={aba} onChange={setAba} keepMounted className={classes.pagina}>
-                <AbasNavegacao className={classes.abas}><Tabs.Tab value="geral">Visão geral</Tabs.Tab><Tabs.Tab value="comercial">Dados comerciais</Tabs.Tab><Tabs.Tab value="marcos">Marcos e pagamentos</Tabs.Tab></AbasNavegacao>
+                <AbasNavegacao className={classes.abas}><Tabs.Tab value="geral">{ui("Visão geral")}</Tabs.Tab><Tabs.Tab value="comercial">{ui("Dados comerciais")}</Tabs.Tab><Tabs.Tab value="marcos">{ui("Marcos e pagamentos")}</Tabs.Tab></AbasNavegacao>
                 <Tabs.Panel value="geral" pt="sm"><Stack gap="sm">
             <Card withBorder padding="sm" className="funilador-projeto-info">
                 <Stack gap="sm">
-                    <Title order={4}>Informações gerais</Title>
+                    <Title order={4}>{ui("Informações gerais")}</Title>
                     <Group justify="space-between">
-                        <Text c="dimmed"><IconeModerno nome="pessoa" tamanho={18}/>Cliente</Text>
+                        <Text c="dimmed"><IconeModerno nome="pessoa" tamanho={18}/>{ui("Cliente")}</Text>
                         <Button variant="subtle" size="sm" className={classes.clienteLongo} onClick={() => navigate(`/clientes/${projeto.clienteId}`, {state: registrarOrigem(`/projetos/${projeto.id}`, location.state)})}>{projeto.clienteNome}</Button>
                     </Group>
 
                     <Group justify="space-between">
-                        <Text c="dimmed">Criado em</Text>
-                        <Text>{new Date(projeto.criadaEm).toLocaleDateString("pt-BR")}</Text>
+                        <Text c="dimmed">{ui("Criado em")}</Text>
+                        <Text>{new Date(projeto.criadaEm).toLocaleDateString(regiaoInterface())}</Text>
                     </Group>
 
                     <Group justify="space-between">
-                        <Text c="dimmed">Última atualização</Text>
-                        <Text>{new Date(projeto.atualizadaEm).toLocaleDateString("pt-BR")}</Text>
+                        <Text c="dimmed">{ui("Última atualização")}</Text>
+                        <Text>{new Date(projeto.atualizadaEm).toLocaleDateString(regiaoInterface())}</Text>
                     </Group>
 
                     <Group justify="space-between">
-                        <Text c="dimmed">Origem</Text>
-                        <Text size="sm">{projeto.solicitacaoId ? "Solicitação aprovada" : "Cadastro manual"}</Text>
+                        <Text c="dimmed">{ui("Origem")}</Text>
+                        <Text size="sm">{projeto.solicitacaoId ? ui("Solicitação aprovada") : ui("Cadastro manual")}</Text>
                     </Group>
                 </Stack>
             </Card>
@@ -327,13 +330,13 @@ export function ProjetoDetalhes() {
 
             <Card withBorder padding="sm" className="funilador-projeto-escopo">
                 <Stack gap="sm">
-                    <Title order={4}>Descrição e escopo</Title>
+                    <Title order={4}>{ui("Descrição e escopo")}</Title>
 
                     <Text style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", }}>{projeto.descricao}</Text>
                 </Stack>
             </Card>
                 </Stack></Tabs.Panel>
-                <Tabs.Panel value="comercial" pt="sm"><DadosComerciaisProjeto key={projeto.id} projeto={projeto} onSalvo={dados => setProjeto(anterior => anterior && anterior.id === dados.id ? {...anterior, ...dados} : anterior)}/></Tabs.Panel>
+                <Tabs.Panel value="comercial" pt="sm"><Stack gap="sm"><DadosComerciaisProjeto key={projeto.id} projeto={projeto} onSalvo={dados => setProjeto(anterior => anterior && anterior.id === dados.id ? {...anterior, ...dados} : anterior)}/>{aba === "comercial" && projeto.moeda === "USD" && <ReferenciasProjeto key={`${projeto.id}-${projeto.moeda}`} projetoId={projeto.id} arquivado={!!projeto.arquivadaEm}/>}</Stack></Tabs.Panel>
                 <Tabs.Panel value="marcos" pt="sm"><MarcosProjeto key={`marcos-${projeto.id}-${new URLSearchParams(location.search).get("marco") ?? ""}`} projeto={projeto} onAtualizado={atualizarMarcos} focoMarco={new URLSearchParams(location.search).get("marco") ?? undefined}/></Tabs.Panel>
             </Tabs>
         </Stack>

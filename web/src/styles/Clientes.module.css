@@ -113,3 +113,13 @@
  :global(html:is([data-funilador-estilo="moderno"],[data-funilador-expressivo-desktop="true"])) .indicador .numero {font-size:clamp(22px,8vw,30px);}
  :global(html:is([data-funilador-expressivo-mobile="true"],[data-funilador-expressivo-desktop="true"])) .indicador .numero {font-size:clamp(22px,8vw,30px);}
 }
+
+/* Ícones dos indicadores do cliente, sem afetar os demais cards. */
+.indicador > :global(.funilador-icone-moderno) {
+  min-height: 0; width: 46px; height: 46px; display: inline-grid; place-items: center;
+}
+.indicador > :global(.funilador-icone-moderno) > svg { width: 38px; height: 38px; }
+@media (max-width: 480px) {
+  .indicador > :global(.funilador-icone-moderno) { width: 36px; height: 36px; }
+  .indicador > :global(.funilador-icone-moderno) > svg { width: 30px; height: 30px; }
+}

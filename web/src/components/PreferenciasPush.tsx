@@ -1,3 +1,4 @@
+import { useInterface } from "../i18n/interface";
 import { Alert, Button, Group, Modal, Stack, Switch, Text } from "@mantine/core";
 import { useEffect, useState } from "react";
 import { apiFetch } from "../lib/api-fetch";
@@ -65,6 +66,7 @@ function encerrarConvites(usuarioId: string) {
 
 type Props = {usuarioId: string; convite?: boolean; emMensagens?: boolean; chaveRota?: string};
 export function PreferenciasPush({usuarioId, convite = false, emMensagens = false, chaveRota = ""}: Props) {
+    const ui = useInterface();
     const suportado = suportaPush();
     const [estado, setEstado] = useState<Estado | null>(null);
     const [ocupado, setOcupado] = useState(false);
@@ -176,33 +178,33 @@ export function PreferenciasPush({usuarioId, convite = false, emMensagens = fals
     if (convite) {
         const mostrar = suportado && !!etapa && !!estado && estado.config.disponivel
             && !estado.ativa && estado.permissao !== "denied";
-        return <Modal opened={mostrar} onClose={dispensar} centered size="sm" title={etapa === "entrada" ? "Receber notificações do Funilador?" : "Receber avisos de mensagens?"}
+        return <Modal opened={mostrar} onClose={dispensar} centered size="sm" title={etapa === "entrada" ? ui("Receber notificações do Funilador?") : ui("Receber avisos de mensagens?")}
             closeOnClickOutside={!ocupado} closeOnEscape={!ocupado} withCloseButton={!ocupado}>
             <Stack gap="sm">
-                <Text size="sm">{etapa === "entrada" ? "Ative as notificações para receber avisos de novidades, mesmo com o Funilador fechado." : "Ative as notificações para saber quando houver novas mensagens e outras novidades, mesmo com o Funilador fechado."}</Text>
-                <Text size="xs" c="dimmed">Você pode continuar usando o Funilador sem ativar e alterar essa escolha em Conta → Configurações.</Text>
-                {erro && <Alert color="red" role="alert">{erro}</Alert>}
-                <Button loading={ocupado} onClick={() => void alterar(true)}>Ativar notificações</Button>
-                <Button variant="subtle" disabled={ocupado} onClick={dispensar}>Agora não</Button>
+                <Text size="sm">{etapa === "entrada" ? ui("Ative as notificações para receber avisos de novidades, mesmo com o Funilador fechado.") : ui("Ative as notificações para saber quando houver novas mensagens e outras novidades, mesmo com o Funilador fechado.")}</Text>
+                <Text size="xs" c="dimmed">{ui("Você pode continuar usando o Funilador sem ativar e alterar essa escolha em Conta → Configurações.")}</Text>
+                {erro && <Alert color="red" role="alert">{ui(erro ?? "")}</Alert>}
+                <Button loading={ocupado} onClick={() => void alterar(true)}>{ui("Ativar notificações")}</Button>
+                <Button variant="subtle" disabled={ocupado} onClick={dispensar}>{ui("Agora não")}</Button>
             </Stack>
         </Modal>;
     }
 
     return <Stack gap="sm">
-        <Text fw={700} size="lg">Notificações</Text>
-        <Text size="sm" c="dimmed">Receba avisos do Funilador neste navegador, mesmo com a aplicação fechada, quando o dispositivo permitir.</Text>
-        {!suportado ? <Alert color="gray">Notificações Push não estão disponíveis neste navegador. No iPhone ou iPad, instale o Funilador na tela inicial e abra o aplicativo.</Alert> : <>
-            <Switch label="Notificações Push" description="Ative ou desative para a sessão deste navegador. Os avisos internos continuam funcionando." checked={estado?.ativa ?? false} disabled={ocupado || !estado || (!estado.ativa && (!estado.config.disponivel || estado.permissao === "denied"))} onChange={e => void alterar(e.currentTarget.checked)}/>
-            {!estado && !erro && <Text size="xs" c="dimmed">Consultando inscrição...</Text>}
-            {estado?.permissao === "denied" && <Alert color="yellow">As notificações estão bloqueadas pelo navegador. Altere a permissão nas configurações do site e atualize o estado.</Alert>}
-            {estado && !estado.config.disponivel && <Alert color="yellow">O envio Push está indisponível no servidor.</Alert>}
+        <Text fw={700} size="lg">{ui("Notificações")}</Text>
+        <Text size="sm" c="dimmed">{ui("Receba avisos do Funilador neste navegador, mesmo com a aplicação fechada, quando o dispositivo permitir.")}</Text>
+        {!suportado ? <Alert color="gray">{ui("Notificações Push não estão disponíveis neste navegador. No iPhone ou iPad, instale o Funilador na tela inicial e abra o aplicativo.")}</Alert> : <>
+            <Switch label={ui("Notificações Push")} description={ui("Ative ou desative para a sessão deste navegador. Os avisos internos continuam funcionando.")} checked={estado?.ativa ?? false} disabled={ocupado || !estado || (!estado.ativa && (!estado.config.disponivel || estado.permissao === "denied"))} onChange={e => void alterar(e.currentTarget.checked)}/>
+            {!estado && !erro && <Text size="xs" c="dimmed">{ui("Consultando inscrição...")}</Text>}
+            {estado?.permissao === "denied" && <Alert color="yellow">{ui("As notificações estão bloqueadas pelo navegador. Altere a permissão nas configurações do site e atualize o estado.")}</Alert>}
+            {estado && !estado.config.disponivel && <Alert color="yellow">{ui("O envio Push está indisponível no servidor.")}</Alert>}
             <Group gap="xs" wrap="wrap">
-                <Button variant="light" size="sm" disabled={!estado?.ativa || estado.permissao !== "granted" || !estado.config.disponivel || ocupado} onClick={() => void testar()}>Enviar notificação de teste</Button>
-                <Button variant="subtle" size="sm" disabled={ocupado} onClick={() => void atualizar()}>Atualizar estado</Button>
+                <Button variant="light" size="sm" disabled={!estado?.ativa || estado.permissao !== "granted" || !estado.config.disponivel || ocupado} onClick={() => void testar()}>{ui("Enviar notificação de teste")}</Button>
+                <Button variant="subtle" size="sm" disabled={ocupado} onClick={() => void atualizar()}>{ui("Atualizar estado")}</Button>
             </Group>
-            <Text size="xs" c="dimmed">Ao sair da conta ou ter a sessão encerrada, será necessário ativar novamente. Em navegadores compartilhados, utilize apenas uma inscrição por vez.</Text>
-            {erro && <Alert color="red" role="alert">{erro}</Alert>}
-            {aviso && <Alert color="green" role="status">{aviso}</Alert>}
+            <Text size="xs" c="dimmed">{ui("Ao sair da conta ou ter a sessão encerrada, será necessário ativar novamente. Em navegadores compartilhados, utilize apenas uma inscrição por vez.")}</Text>
+            {erro && <Alert color="red" role="alert">{ui(erro ?? "")}</Alert>}
+            {aviso && <Alert color="green" role="status">{ui(aviso)}</Alert>}
         </>}
     </Stack>;
 }

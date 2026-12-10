@@ -299,6 +299,8 @@ html[data-funilador-expressivo-mobile="true"] .ex-preferencias {background:linea
  html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .ex-conta-ramificada .mantine-Menu-item {animation:ex-branch .32s var(--ex-ease) both;}
  html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .ex-conta-ramificada .mantine-Menu-item:nth-of-type(2) {animation-delay:.065s;}
  html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .ex-conta-ramificada .mantine-Menu-item:nth-of-type(3) {animation-delay:.13s;}
+ html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .ex-conta-ramificada .mantine-Menu-item:nth-of-type(4) {animation-delay:.195s;}
+ html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .ex-conta-ramificada .mantine-Menu-item:nth-of-type(5) {animation-delay:.26s;}
 }
 @media(max-width:47.99em) {
  html[data-funilador-expressivo-mobile="true"][data-funilador-paleta="floresta"] {--ex-c:var(--mantine-color-teal-5);}
@@ -660,6 +662,8 @@ html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="red
 html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .funilador-conta-acoes > button {animation:ex-branch .35s var(--ex-ease) both;}
 html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .funilador-conta-acoes > button:nth-of-type(2) {animation-delay:.07s;}
 html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .funilador-conta-acoes > button:nth-of-type(3) {animation-delay:.14s;}
+html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .funilador-conta-acoes > button:nth-of-type(4) {animation-delay:.21s;}
+html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .funilador-conta-acoes > button:nth-of-type(5) {animation-delay:.28s;}
 html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) :is(.ex-trajetoria-item,.ex-cliente-card,.funilador-cartao-moderno):active {box-shadow:inset 0 0 30px -10px var(--ex-a);}
 }
 @keyframes ex-mobile-float {50%{box-shadow:0 6px 35px -2px var(--ex-a);}}
@@ -758,7 +762,7 @@ html[data-funilador-expressivo-mobile="true"][data-funilador-movimento="reduzido
 }
 @media (max-width:47.99em) and (prefers-reduced-motion:no-preference) {
  html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .ex-flip-viewport .ex-flip-face[aria-hidden="false"] {
-   animation:ex-mobile-flip-nitido .42s cubic-bezier(.22,1,.36,1);
+   animation:none; /* B06.7: Motion controla a face ativa */
  }
 }
 @keyframes ex-mobile-flip-nitido {
@@ -796,3 +800,15 @@ html[data-funilador-expressivo-mobile="true"][data-funilador-movimento="reduzido
  html[data-funilador-expressivo-mobile="true"] .ex-flip-cabecalho {min-width:0;justify-content:flex-start;}
  html[data-funilador-expressivo-mobile="true"] .ex-flip-cabecalho .mantine-Text-root {white-space:normal;overflow-wrap:anywhere;}
 }
+
+/* B06.9 — trilha de progresso independente da iluminação; limite visível. */
+html[data-funilador-expressivo-mobile="true"] .funilador-projeto-hero[data-ex-estado="em_andamento"] {background:var(--ex-surface);}
+html[data-funilador-expressivo-mobile="true"] .funilador-projeto-hero .ex-hero-progress-fill {background:linear-gradient(95deg,color-mix(in srgb,var(--ex-estado) 13%,var(--ex-surface)),color-mix(in srgb,var(--ex-estado) 29%,var(--ex-surface)));box-shadow:inset -2px 0 0 var(--ex-estado),inset 0 -2px 0 var(--ex-estado);border-radius:inherit;}
+html[data-funilador-expressivo-mobile="true"] .ex-hero-progress-fill > span {background:repeating-linear-gradient(120deg,transparent 0 32px,color-mix(in srgb,var(--ex-estado) 18%,transparent) 32px 48px,transparent 48px 64px);background-size:74px 100%;}
+html[data-funilador-expressivo-mobile="true"] .funilador-projeto-hero {min-width:0;max-width:100%;flex-wrap:wrap;}
+html[data-funilador-expressivo-mobile="true"] .ex-projeto-controles,html[data-funilador-expressivo-mobile="true"] .funilador-projeto-acoes {min-width:0;max-width:100%;flex-wrap:wrap;}
+@media (prefers-reduced-motion:reduce){html[data-funilador-expressivo-mobile="true"] .ex-hero-progress-fill,html[data-funilador-expressivo-mobile="true"] .ex-hero-progress-fill > span {animation:none!important;transition:none!important;}}
+
+html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .ex-hero-progress-fill > span {animation:ex-hero-faixas-b069 3.6s linear infinite;}
+@keyframes ex-hero-faixas-b069 {from{background-position:0 0}to{background-position:74px 0}}
+@media(prefers-reduced-motion:reduce){html[data-funilador-expressivo-mobile="true"] .ex-hero-progress-fill > span {animation:none!important;}}

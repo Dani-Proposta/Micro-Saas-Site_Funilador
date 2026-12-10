@@ -1,3 +1,4 @@
+import { useInterface, regiaoInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import chat from "../styles/Chat.module.css";
 import { motion } from "motion/react";
@@ -59,7 +60,7 @@ function pertoDoFinal(viewport: HTMLDivElement | null) {
 }
 
 function diaMensagem(data: string) {
-    return new Date(data).toLocaleDateString("pt-BR");
+    return new Date(data).toLocaleDateString(regiaoInterface());
 }
 
 async function buscarPagina(endpoint: string, signal: AbortSignal, cursor?: {tipo: "antes" | "depois" | "aPartir"; id: string}, inicio = false): Promise<Pagina> {
@@ -88,6 +89,7 @@ type HistoricoProps = {
 };
 
 export function HistoricoMensagens({conversaId, projetoId, arquivada = false, lado = "admin", onAtualizarConversas, acoesArquivada, identidade, estadoConversa, acoesConversa}: HistoricoProps) {
+    const ui = useInterface();
 
     const {aparencia} = useAparencia();
     const expressivo = useExpressivo();
@@ -510,41 +512,41 @@ export function HistoricoMensagens({conversaId, projetoId, arquivada = false, la
                 <Group gap={4} wrap="nowrap" className={chat.ferramentas}>
                     {estadoConversa}
                     <Menu withinPortal position="bottom-end" shadow="md" width={260} classNames={{dropdown: chat.menuConversa}}>
-                        <Menu.Target><ActionIcon variant="subtle" color="gray" size="lg" aria-label="Gerenciar conversa" title="Gerenciar conversa"><IconeChat nome="menu" tamanho={20}/></ActionIcon></Menu.Target>
+                        <Menu.Target><ActionIcon variant="subtle" color="gray" size="lg" aria-label={ui("Gerenciar conversa")} title={ui("Gerenciar conversa")}><IconeChat nome="menu" tamanho={20}/></ActionIcon></Menu.Target>
                         <Menu.Dropdown>
-                            <Menu.Label>Gerenciar conversa</Menu.Label>
-                            <Menu.Item leftSection={<IconeChat nome="naoLida"/>} disabled={!totalNaoLidas} onClick={irParaNaoLida}>Ir à não lida ({totalNaoLidas})</Menu.Item>
-                            <Menu.Item leftSection={<IconeChat nome="lida"/>} disabled={carregando || !!erro || marcandoTodas} onClick={() => void marcarTodasComoLidas()}>Marcar conversa como lida</Menu.Item>
-                            {projetoId && <><Menu.Divider/><Menu.Label>Projeto</Menu.Label><Menu.Item leftSection={<IconeChat nome="projeto"/>} onClick={() => setDadosProjeto(true)}>Dados do projeto</Menu.Item>{!somenteLeitura && <Menu.Item leftSection={<IconeChat nome="proposta"/>} disabled={carregando || !!erro} onClick={() => setNovaProposta(true)}>Nova proposta</Menu.Item>}</>}
+                            <Menu.Label>{ui("Gerenciar conversa")}</Menu.Label>
+                            <Menu.Item leftSection={<IconeChat nome="naoLida"/>} disabled={!totalNaoLidas} onClick={irParaNaoLida}>{ui("Ir à não lida (")}{totalNaoLidas})</Menu.Item>
+                            <Menu.Item leftSection={<IconeChat nome="lida"/>} disabled={carregando || !!erro || marcandoTodas} onClick={() => void marcarTodasComoLidas()}>{ui("Marcar conversa como lida")}</Menu.Item>
+                            {projetoId && <><Menu.Divider/><Menu.Label>{ui("Projeto")}</Menu.Label><Menu.Item leftSection={<IconeChat nome="projeto"/>} onClick={() => setDadosProjeto(true)}>{ui("Dados do projeto")}</Menu.Item>{!somenteLeitura && <Menu.Item leftSection={<IconeChat nome="proposta"/>} disabled={carregando || !!erro} onClick={() => setNovaProposta(true)}>{ui("Nova proposta")}</Menu.Item>}</>}
                             {acoesConversa && <><Menu.Divider/>{acoesConversa}</>}
                         </Menu.Dropdown>
                     </Menu>
                 </Group>
             </Group>
             {projetoId && dadosProjeto && <ResumoProjetoChat projetoId={projetoId} lado={lado} onFechar={() => setDadosProjeto(false)}/>}
-            {novaProposta && !somenteLeitura && <FormularioProposta endpoint={endpointPropostas} lado={lado} onAlterado={atualizarNegociacao} onFechar={() => setNovaProposta(false)}/>}
-            {erroLeitura && <Alert color="red">{erroLeitura}</Alert>}
+            {novaProposta && !somenteLeitura && <FormularioProposta projetoId={projetoId??undefined} endpoint={endpointPropostas} lado={lado} onAlterado={atualizarNegociacao} onFechar={() => setNovaProposta(false)}/>}
+            {erroLeitura && <Alert color="red">{ui(erroLeitura ?? "")}</Alert>}
             <Box pos="relative" className={classes.chatArea}>
                 <ScrollArea className={`${classes.chatScroll} ${chat.historico}`} offsetScrollbars viewportRef={viewportRef} onScrollPositionChange={aoRolar}>
                     <Stack gap={4}>
 
-                        {carregando && <Center><Carregamento tipo="compacto" texto="Carregando mensagens..."/></Center>}
+                        {carregando && <Center><Carregamento tipo="compacto" texto={ui("Carregando mensagens...")}/></Center>}
 
-                        {erro && <Alert color="red">{erro}</Alert>}
+                        {erro && <Alert color="red">{ui(erro ?? "")}</Alert>}
 
-                        {!carregando && !erro && mensagens.length === 0 && <Center py="xl"><Text c="dimmed" size="sm">Nenhuma mensagem por enquanto.</Text></Center>}
+                        {!carregando && !erro && mensagens.length === 0 && <Center py="xl"><Text c="dimmed" size="sm">{ui("Nenhuma mensagem por enquanto.")}</Text></Center>}
 
                         {!carregando && mensagens.length > 0 && <Center h={26}>
-                            {temMaisAntigas ? <Button size="compact-xs" variant="subtle" loading={carregandoAntigas} onClick={() => void carregarAnteriores()}>{erroAntigas ? "Tentar carregar anteriores novamente" : "↑ Carregar mensagens anteriores"}</Button> : <Text size="xs" c="dimmed">Início da conversa</Text>}
+                            {temMaisAntigas ? <Button size="compact-xs" variant="subtle" loading={carregandoAntigas} onClick={() => void carregarAnteriores()}>{erroAntigas ? ui("Tentar carregar anteriores novamente") : ui("↑ Carregar mensagens anteriores")}</Button> : <Text size="xs" c="dimmed">{ui("Início da conversa")}</Text>}
                         </Center>}
                         {mensagens.map((mensagem, indice) => (
                             <Box key={mensagem.id}>
                                 {(indice === 0 || diaMensagem(mensagens[indice - 1].enviadaEm) !== diaMensagem(mensagem.enviadaEm)) && <Divider my={5} label={diaMensagem(mensagem.enviadaEm)} labelPosition="center"/>}
-                                {marcadorInicial === mensagem.id && <Divider my={5} color="violet" label="Mensagens não lidas" labelPosition="center"/>}
+                                {marcadorInicial === mensagem.id && <Divider my={5} color="violet" label={ui("Mensagens não lidas")} labelPosition="center"/>}
                                 <Group data-mensagem-id={mensagem.id} data-nao-lida={mensagem.remetenteTipo !== lado && !mensagem.lida ? mensagem.id : undefined} justify={mensagem.remetenteTipo === lado ? "flex-end" : "flex-start"}>
                                     <Box className={chat.balao} data-propria={mensagem.remetenteTipo === lado} data-proposta={!!mensagem.proposta} data-balao-nao-lido={mensagem.remetenteTipo !== lado && !mensagem.lida} p={mensagem.proposta ? 0 : 6}>
                                         {mensagem.proposta ? <CartaoProposta proposta={mensagem.proposta} endpoint={endpointPropostas} lado={lado} somenteLeitura={somenteLeitura} onAlterado={atualizarNegociacao}/> : <TextoExpansivel texto={mensagem.conteudo} linhas={7}/>} 
-                                        <Text className={chat.horaMensagem} size="xs" opacity={0.7} ta="right">{new Date(mensagem.enviadaEm).toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"})}</Text>
+                                        <Text className={chat.horaMensagem} size="xs" opacity={0.7} ta="right">{new Date(mensagem.enviadaEm).toLocaleTimeString(regiaoInterface(), {hour: "2-digit", minute: "2-digit"})}</Text>
                                     </Box>
                                 </Group>
                             </Box>
@@ -552,21 +554,21 @@ export function HistoricoMensagens({conversaId, projetoId, arquivada = false, la
 
                     </Stack>
                 </ScrollArea>
-            {longeDoFinal && <Button pos="absolute" bottom={6} right={12} size="compact-xs" radius="xl" onClick={rolarAoFinal}>{novasMensagens > 0 ? `${novasMensagens} ${novasMensagens === 1 ? "nova mensagem" : "novas mensagens"} ↓` : "↓ Ir ao final"}</Button>}
+            {longeDoFinal && <Button pos="absolute" bottom={6} right={12} size="compact-xs" radius="xl" onClick={rolarAoFinal}>{novasMensagens > 0 ? `${novasMensagens} ${ui(novasMensagens === 1 ? "nova mensagem" : "novas mensagens")} ↓` : ui("↓ Ir ao final")}</Button>}
             </Box>
 
-            {erroAntigas && <Alert color="yellow">{erroAntigas}</Alert>}
-            {erroEnvio && !somenteLeitura && <Alert color="red">{erroEnvio}</Alert>}
+            {erroAntigas && <Alert color="yellow">{ui(erroAntigas)}</Alert>}
+            {erroEnvio && !somenteLeitura && <Alert color="red">{ui(erroEnvio ?? "")}</Alert>}
 
             {somenteLeitura ? (
-                <Alert color="gray" title="Conversa arquivada"><Stack gap="xs"><Text size="sm">{lado === "cliente" ? "Esta conversa foi arquivada pela administração. Você pode consultar o histórico, mas não enviar novas mensagens." : "Esta conversa está arquivada e disponível somente para consulta."}</Text>{acoesArquivada}</Stack></Alert>
+                <Alert color="gray" title={ui("Conversa arquivada")}><Stack gap="xs"><Text size="sm">{lado === "cliente" ? ui("Esta conversa foi arquivada pela administração. Você pode consultar o histórico, mas não enviar novas mensagens.") : ui("Esta conversa está arquivada e disponível somente para consulta.")}</Text>{acoesArquivada}</Stack></Alert>
             ) : (
                 <form onSubmit={evento => {
                     evento.preventDefault();
                     void enviarMensagem();
                 }}>
                     <Group align="flex-end" wrap="nowrap" gap={4} className={chat.compositor}>
-                        <Textarea ref={campoMensagemRef} flex={1} miw={0} aria-label="Mensagem" placeholder="Digite sua mensagem..." value={conteudo} onChange={evento => setConteudo(evento.currentTarget.value)} autosize minRows={1} maxRows={4} maxLength={5000} readOnly={enviando && !dispositivoToque}
+                        <Textarea ref={campoMensagemRef} flex={1} miw={0} aria-label={ui("Mensagem")} placeholder={ui("Digite sua mensagem...")} value={conteudo} onChange={evento => setConteudo(evento.currentTarget.value)} autosize minRows={1} maxRows={4} maxLength={5000} readOnly={enviando && !dispositivoToque}
                             enterKeyHint={enterParaEnviar.ativo ? "send" : "enter"}
                             onKeyDown={evento => {
                                 const acao = acaoEnterChat(enterParaEnviar.ativo, evento, !somenteLeitura && !enviando && !carregando && !erro && !!conteudo.trim());
@@ -578,14 +580,14 @@ export function HistoricoMensagens({conversaId, projetoId, arquivada = false, la
                             if (evento.isPrimary && evento.pointerType !== "mouse" && document.activeElement === campoMensagemRef.current) evento.preventDefault();
                         }} onMouseDown={evento => {
                             if (dispositivoToque && document.activeElement === campoMensagemRef.current) evento.preventDefault();
-                        }} className={expressivo ? "ex-enviar" : undefined} loading={enviando} disabled={carregando || !!erro || !conteudo.trim()}><span className={chat.enviarRotulo}>Enviar{moderno ? <motion.span className={chat.enviarIcone} whileHover={animar ? {x:3,y:-2} : undefined} transition={{type:"spring",stiffness:380,damping:20}}><IconSend size={17} stroke={1.8} aria-hidden="true"/></motion.span> : <svg className={chat.enviarIcone} width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg>}</span></Button>
+                        }} className={expressivo ? "ex-enviar" : undefined} loading={enviando} disabled={carregando || !!erro || !conteudo.trim()}><span className={chat.enviarRotulo}>{ui("Enviar")}{moderno ? <motion.span className={chat.enviarIcone} whileHover={animar ? {x:3,y:-2} : undefined} transition={{type:"spring",stiffness:380,damping:20}}><IconSend size={17} stroke={1.8} aria-hidden="true"/></motion.span> : <svg className={chat.enviarIcone} width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg>}</span></Button>
                     </Group>
                     <Group justify="space-between" align="center" gap={6} wrap="wrap" mt={6} px={2}>
-                        <Switch size="sm" label="Enter para enviar" checked={enterParaEnviar.ativo} disabled={!enterParaEnviar.disponivel}
+                        <Switch size="sm" label={ui("Enter para enviar")} checked={enterParaEnviar.ativo} disabled={!enterParaEnviar.disponivel}
                             onChange={evento => {
                                 if (!enterParaEnviar.salvar(evento.currentTarget.checked)) toast.mostrar("aviso", {titulo:"Preferência não salva", mensagem:"Não foi possível salvar a preferência neste navegador."});
                             }}/>
-                        <Text size="xs" c="dimmed">{enterParaEnviar.ativo ? "Shift + Enter: nova linha" : "Enter: nova linha"}</Text>
+                        <Text size="xs" c="dimmed">{enterParaEnviar.ativo ? ui("Shift + Enter: nova linha") : ui("Enter: nova linha")}</Text>
                     </Group>
                 </form>
             )}

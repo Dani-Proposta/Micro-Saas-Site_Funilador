@@ -1,0 +1,62 @@
+export default {
+  "frame": {
+    "login": "Acesso à conta",
+    "recuperacao": "Recuperação de acesso",
+    "convite": "Convite de acesso",
+    "headlineFirst": "Seu trabalho,",
+    "headlineSecond": "em um só lugar.",
+    "intro": "Acompanhe projetos, solicitações e conversas em um espaço organizado.",
+    "projects": "Projetos e etapas",
+    "communication": "Comunicação centralizada",
+    "individual": "Acesso individual por conta",
+    "footer": "Área administrativa e portal do cliente"
+  },
+  "login": {
+    "title": "Entrar no painel",
+    "email": "Email",
+    "password": "Senha",
+    "submit": "Entrar",
+    "forgot": "Esqueci minha senha",
+    "help": "Entre em contato com o administrador pelo canal de atendimento habitual para solicitar um link ou código de recuperação.",
+    "haveCode": "Já tenho um código",
+    "invalid": "Senha ou email inválidos",
+    "connection": "Não foi possivel se conectar ao servidor."
+  },
+  "reset": {
+    "length": "A nova senha deve possuir de 8 a 128 caracteres.",
+    "mismatch": "As senhas não coincidem.",
+    "failure": "Não foi possível redefinir a senha",
+    "success": "Senha redefinida",
+    "signInAgain": "Entre novamente com sua nova senha.",
+    "goLogin": "Ir para o login",
+    "choose": "Escolha sua nova senha",
+    "title": "Redefinir senha",
+    "temporaryHelp": "Por segurança, troque a senha provisória antes de acessar seus projetos.",
+    "codeHelp": "Utilize o código enviado pelo administrador. O link é válido apenas uma vez.",
+    "code": "Código de recuperação",
+    "newPassword": "Nova senha",
+    "confirm": "Confirmar nova senha",
+    "signOut": "Sair",
+    "back": "Voltar ao login"
+  },
+  "invite": {
+    "invalid": "Convite inválido.",
+    "unavailable": "Convite indisponível.",
+    "validateFailure": "Não foi possível validar o convite.",
+    "registerFailure": "Não foi possível concluir o cadastro.",
+    "title": "Site Funilador",
+    "subtitle": "Convite de acesso",
+    "unavailableTitle": "Convite indisponível",
+    "name": "Nome",
+    "namePlaceholder": "Seu nome",
+    "email": "E-mail",
+    "emailPlaceholder": "seu@email.com",
+    "password": "Senha",
+    "passwordPlaceholder": "Crie sua senha",
+    "min": "Mínimo de 8 caracteres",
+    "submit": "Concluir cadastro",
+    "success": "Cadastro concluído!",
+    "successHelp": "Sua conta foi criada com sucesso. Você já pode realizar o login.",
+    "goLogin": "Ir para o login"
+  }
+};

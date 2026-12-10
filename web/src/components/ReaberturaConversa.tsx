@@ -1,3 +1,4 @@
+import { useInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { useState } from "react";
 import { Alert, Button, Group, Modal, Stack, Text, Textarea } from "@mantine/core";
@@ -19,6 +20,7 @@ type Props = {
 };
 
 export function ReaberturaConversa({conversaId, pedido, lado, onAlterado, onAtualizar}: Props) {
+    const ui = useInterface();
     const [enviando, setEnviando] = useState(false);
     const [erro, setErro] = useState<string | null>(null);
     const [decisao, setDecisao] = useState<"aprovada" | "recusada" | null>(null);
@@ -57,23 +59,23 @@ export function ReaberturaConversa({conversaId, pedido, lado, onAlterado, onAtua
         <Stack gap="xs">
             {pedido?.status === "pendente" ? (
                 <>
-                    <Text size="sm" fw={600} c="yellow">{lado === "cliente" ? "Reabertura solicitada — aguardando decisão." : "O cliente solicitou a reabertura."}</Text>
-                    {lado === "admin" && <Group gap="xs"><Button size="xs" variant="outline" color="red" onClick={() => abrirDecisao("recusada")}>Recusar</Button><Button size="xs" color="green" onClick={() => abrirDecisao("aprovada")}>Reabrir conversa</Button></Group>}
+                    <Text size="sm" fw={600} c="yellow">{lado === "cliente" ? ui("Reabertura solicitada — aguardando decisão.") : ui("O cliente solicitou a reabertura.")}</Text>
+                    {lado === "admin" && <Group gap="xs"><Button size="xs" variant="outline" color="red" onClick={() => abrirDecisao("recusada")}>{ui("Recusar")}</Button><Button size="xs" color="green" onClick={() => abrirDecisao("aprovada")}>{ui("Reabrir conversa")}</Button></Group>}
                 </>
             ) : (
                 <>
-                    {pedido?.status === "recusada" && <Text size="sm" c="red">Reabertura recusada.</Text>}
-                    {pedido?.status === "recusada" && pedido.justificativa && <Text size="xs" style={{overflowWrap: "anywhere", whiteSpace: "pre-wrap", maxHeight: 80, overflowY: "auto"}}>Justificativa: {pedido.justificativa}</Text>}
-                    {lado === "cliente" && <Button size="xs" variant="outline" loading={enviando} onClick={() => void executar()}>{pedido?.status === "recusada" ? "Solicitar novamente" : "Solicitar reabertura"}</Button>}
+                    {pedido?.status === "recusada" && <Text size="sm" c="red">{ui("Reabertura recusada.")}</Text>}
+                    {pedido?.status === "recusada" && pedido.justificativa && <Text size="xs" style={{overflowWrap: "anywhere", whiteSpace: "pre-wrap", maxHeight: 80, overflowY: "auto"}}>{ui("Justificativa:")}{" "}{pedido.justificativa}</Text>}
+                    {lado === "cliente" && <Button size="xs" variant="outline" loading={enviando} onClick={() => void executar()}>{pedido?.status === "recusada" ? ui("Solicitar novamente") : ui("Solicitar reabertura")}</Button>}
                 </>
             )}
-            {erro && !decisao && <Alert color="red">{erro}</Alert>}
-            <Modal opened={!!decisao} onClose={() => {if (!enviando) setDecisao(null);}} title={decisao === "aprovada" ? "Aprovar reabertura" : "Recusar reabertura"} centered closeOnEscape={!enviando} closeOnClickOutside={!enviando} withCloseButton={!enviando}>
+            {erro && !decisao && <Alert color="red">{ui(erro ?? "")}</Alert>}
+            <Modal opened={!!decisao} onClose={() => {if (!enviando) setDecisao(null);}} title={decisao === "aprovada" ? ui("Aprovar reabertura") : ui("Recusar reabertura")} centered closeOnEscape={!enviando} closeOnClickOutside={!enviando} withCloseButton={!enviando}>
                 <Stack gap="md">
-                    <Text size="sm">{decisao === "aprovada" ? "A conversa voltará a aceitar mensagens de ambas as partes." : "A conversa permanecerá arquivada e o cliente poderá consultar sua decisão."}</Text>
-                    <Textarea label="Justificativa (opcional)" value={justificativa} onChange={evento => setJustificativa(evento.currentTarget.value)} maxLength={1000} minRows={3} disabled={enviando}/>
-                    {erro && <Alert color="red">{erro}</Alert>}
-                    <Group justify="flex-end"><Button variant="default" disabled={enviando} onClick={() => setDecisao(null)}>Cancelar</Button><Button color={decisao === "aprovada" ? "green" : "red"} loading={enviando} onClick={() => void executar()}>Confirmar</Button></Group>
+                    <Text size="sm">{decisao === "aprovada" ? ui("A conversa voltará a aceitar mensagens de ambas as partes.") : ui("A conversa permanecerá arquivada e o cliente poderá consultar sua decisão.")}</Text>
+                    <Textarea label={ui("Justificativa (opcional)")} value={justificativa} onChange={evento => setJustificativa(evento.currentTarget.value)} maxLength={1000} minRows={3} disabled={enviando}/>
+                    {erro && <Alert color="red">{ui(erro ?? "")}</Alert>}
+                    <Group justify="flex-end"><Button variant="default" disabled={enviando} onClick={() => setDecisao(null)}>{ui("Cancelar")}</Button><Button color={decisao === "aprovada" ? "green" : "red"} loading={enviando} onClick={() => void executar()}>{ui("Confirmar")}</Button></Group>
                 </Stack>
             </Modal>
         </Stack>

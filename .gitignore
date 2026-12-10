@@ -9,3 +9,4 @@ node_modules
 #arquivos de builds
 dist/
 build/
+api/test/

@@ -1,3 +1,4 @@
+import { useInterface } from "../i18n/interface";
 import { useLayoutEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useElementSize, useMediaQuery } from "@mantine/hooks";
@@ -35,6 +36,7 @@ function GradeDesktop(props: Props) {
 }
 
 function GradeRedimensionavel({lista, conversa, selecionada, recolhida, onRecolhidaChange}: Props) {
+    const ui = useInterface();
     const painelLista = usePanelRef();
     const [tamanhoInicial] = useState(() => recolhida ? "0%" : "32%");
     useLayoutEffect(() => {
@@ -56,7 +58,7 @@ function GradeRedimensionavel({lista, conversa, selecionada, recolhida, onRecolh
             }}>
             <div className={chat.conteudoRedimensionavel} inert={selecionada && recolhida}>{lista}</div>
         </Panel>
-        <Separator className={chat.divisorRedimensionavel} aria-label="Ajustar largura da lista de conversas">
+        <Separator className={chat.divisorRedimensionavel} aria-label={ui("Ajustar largura da lista de conversas")}>
             <span aria-hidden="true"/>
         </Separator>
         <Panel className={chat.painelRedimensionavel} minSize="300px">

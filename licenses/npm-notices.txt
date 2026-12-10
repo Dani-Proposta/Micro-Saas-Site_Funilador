@@ -8965,7 +8965,7 @@ web/node_modules/@types/use-sync-external-store — @types/use-sync-external-sto
 
 ========================================================================
 
-web/node_modules/@typescript-eslint/eslint-plugin — @typescript-eslint/eslint-plugin@8.72.2 — "MIT"
+web/node_modules/@typescript-eslint/eslint-plugin — @typescript-eslint/eslint-plugin@8.75.0 — "MIT"
 
 --- LICENSE ---
 MIT License
@@ -8993,7 +8993,7 @@ SOFTWARE.
 
 ========================================================================
 
-web/node_modules/@typescript-eslint/eslint-plugin/node_modules/ignore — ignore@7.0.14 — "MIT"
+web/node_modules/@typescript-eslint/eslint-plugin/node_modules/ignore — ignore@7.0.17 — "MIT"
 
 --- LICENSE-MIT ---
 Copyright (c) 2013 Kael Zhang <i@kael.me>, contributors
@@ -9020,7 +9020,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ========================================================================
 
-web/node_modules/@typescript-eslint/parser — @typescript-eslint/parser@8.72.2 — "MIT"
+web/node_modules/@typescript-eslint/parser — @typescript-eslint/parser@8.75.0 — "MIT"
 
 --- LICENSE ---
 MIT License
@@ -9048,7 +9048,7 @@ SOFTWARE.
 
 ========================================================================
 
-web/node_modules/@typescript-eslint/project-service — @typescript-eslint/project-service@8.72.2 — "MIT"
+web/node_modules/@typescript-eslint/project-service — @typescript-eslint/project-service@8.75.0 — "MIT"
 
 --- LICENSE ---
 MIT License
@@ -9076,7 +9076,7 @@ SOFTWARE.
 
 ========================================================================
 
-web/node_modules/@typescript-eslint/scope-manager — @typescript-eslint/scope-manager@8.72.2 — "MIT"
+web/node_modules/@typescript-eslint/scope-manager — @typescript-eslint/scope-manager@8.75.0 — "MIT"
 
 --- LICENSE ---
 MIT License
@@ -9104,7 +9104,7 @@ SOFTWARE.
 
 ========================================================================
 
-web/node_modules/@typescript-eslint/tsconfig-utils — @typescript-eslint/tsconfig-utils@8.72.2 — "MIT"
+web/node_modules/@typescript-eslint/tsconfig-utils — @typescript-eslint/tsconfig-utils@8.75.0 — "MIT"
 
 --- LICENSE ---
 MIT License
@@ -9132,7 +9132,7 @@ SOFTWARE.
 
 ========================================================================
 
-web/node_modules/@typescript-eslint/type-utils — @typescript-eslint/type-utils@8.72.2 — "MIT"
+web/node_modules/@typescript-eslint/type-utils — @typescript-eslint/type-utils@8.75.0 — "MIT"
 
 --- LICENSE ---
 MIT License
@@ -9160,7 +9160,7 @@ SOFTWARE.
 
 ========================================================================
 
-web/node_modules/@typescript-eslint/types — @typescript-eslint/types@8.72.2 — "MIT"
+web/node_modules/@typescript-eslint/types — @typescript-eslint/types@8.75.0 — "MIT"
 
 --- LICENSE ---
 MIT License
@@ -9188,7 +9188,7 @@ SOFTWARE.
 
 ========================================================================
 
-web/node_modules/@typescript-eslint/typescript-estree — @typescript-eslint/typescript-estree@8.72.2 — "MIT"
+web/node_modules/@typescript-eslint/typescript-estree — @typescript-eslint/typescript-estree@8.75.0 — "MIT"
 
 --- LICENSE ---
 MIT License
@@ -9212,68 +9212,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-
-========================================================================
-
-web/node_modules/@typescript-eslint/typescript-estree/node_modules/minimatch — minimatch@10.2.6 — "BlueOak-1.0.0"
-
---- LICENSE.md ---
-# Blue Oak Model License
-
-Version 1.0.0
-
-## Purpose
-
-This license gives everyone as much permission to work with
-this software as possible, while protecting contributors
-from liability.
-
-## Acceptance
-
-In order to receive this license, you must agree to its
-rules. The rules of this license are both obligations
-under that agreement and conditions to your license.
-You must not do anything with this software that triggers
-a rule that you cannot or will not follow.
-
-## Copyright
-
-Each contributor licenses you to do everything with this
-software that would otherwise infringe that contributor's
-copyright in it.
-
-## Notices
-
-You must ensure that everyone who gets a copy of
-any part of this software from you, with or without
-changes, also gets the text of this license or a link to
-<https://blueoakcouncil.org/license/1.0.0>.
-
-## Excuse
-
-If anyone notifies you in writing that you have not
-complied with [Notices](#notices), you can keep your
-license by taking all practical steps to comply within 30
-days after the notice. If you do not do so, your license
-ends immediately.
-
-## Patent
-
-Each contributor licenses you to do everything with this
-software that would otherwise infringe any patent claims
-they can license or become able to license.
-
-## Reliability
-
-No contributor can revoke this license.
-
-## No Liability
-
-**_As far as the law allows, this software comes as is,
-without any warranty or condition, and no contributor
-will be liable to anyone for any damages related to this
-software or this license, under any kind of legal claim._**
 
 
 ========================================================================
@@ -9300,7 +9238,7 @@ IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ========================================================================
 
-web/node_modules/@typescript-eslint/utils — @typescript-eslint/utils@8.72.2 — "MIT"
+web/node_modules/@typescript-eslint/utils — @typescript-eslint/utils@8.75.0 — "MIT"
 
 --- LICENSE ---
 MIT License
@@ -9328,7 +9266,7 @@ SOFTWARE.
 
 ========================================================================
 
-web/node_modules/@typescript-eslint/visitor-keys — @typescript-eslint/visitor-keys@8.72.2 — "MIT"
+web/node_modules/@typescript-eslint/visitor-keys — @typescript-eslint/visitor-keys@8.75.0 — "MIT"
 
 --- LICENSE ---
 MIT License
@@ -10377,7 +10315,7 @@ SOFTWARE.
 
 ========================================================================
 
-web/node_modules/cross-spawn — cross-spawn@7.0.6 — "MIT"
+web/node_modules/cross-spawn — cross-spawn@7.1.2 — "MIT"
 
 --- LICENSE ---
 The MIT License (MIT)
@@ -12075,6 +12013,63 @@ SOFTWARE.
 
 ========================================================================
 
+web/node_modules/html-parse-stringify — html-parse-stringify@4.0.1 — "MIT"
+
+--- LICENSE ---
+MIT License
+
+Copyright (c) 2025 Henrik Joreteg <henrik@joreteg.com>
+Copyright (c) 2026-present i18next (https://github.com/i18next)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+========================================================================
+
+web/node_modules/i18next — i18next@27.2.11 — "MIT"
+
+--- LICENSE ---
+The MIT License (MIT)
+
+Copyright (c) 2011-present i18next
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+========================================================================
+
 web/node_modules/ignore — ignore@5.3.2 — "MIT"
 
 --- LICENSE-MIT ---
@@ -13366,7 +13361,7 @@ IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ========================================================================
 
-web/node_modules/minimatch — minimatch@11.0.8 — "BlueOak-1.0.0"
+web/node_modules/minimatch — minimatch@11.0.12 — "BlueOak-1.0.0"
 
 --- LICENSE.md ---
 # Blue Oak Model License
@@ -14126,6 +14121,35 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+========================================================================
+
+web/node_modules/react-i18next — react-i18next@18.0.3 — "MIT"
+
+--- LICENSE ---
+The MIT License (MIT)
+
+Copyright (c) 2015-present i18next
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 
 
 ========================================================================
@@ -15091,7 +15115,7 @@ END OF TERMS AND CONDITIONS
 
 ========================================================================
 
-web/node_modules/typescript-eslint — typescript-eslint@8.72.2 — "MIT"
+web/node_modules/typescript-eslint — typescript-eslint@8.75.0 — "MIT"
 
 --- LICENSE ---
 MIT License

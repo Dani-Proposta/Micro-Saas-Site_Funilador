@@ -67,7 +67,7 @@ test('Funilador: integridade operacional local', async t => {
     assert.equal(accountAdmin.admin, true, 'A primeira conta deve ser administrativa.');
     assert.equal(accountClient.admin, false, 'A segunda conta deve ser cliente.');
     const clientId = uuid((await api('/api/me', client)).id);
-    const created = await api('/api/projetos', admin, 'POST', { clienteId: clientId, titulo: title, descricao: 'Projeto ficticio de regressao automatizada.' }, 201);
+    const created = await api('/api/projetos', admin, 'POST', { clienteId: clientId, moeda: "BRL", titulo: title, descricao: 'Projeto ficticio de regressao automatizada.' }, 201);
     project = uuid(created.id);
     assert.ok(created.clienteId === clientId && created.titulo === title, 'Projeto ficticio inconsistente.');
     const p = `/api/projetos/${project}`;

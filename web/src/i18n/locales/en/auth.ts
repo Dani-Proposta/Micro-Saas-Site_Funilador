@@ -1,0 +1,62 @@
+export default {
+  "frame": {
+    "login": "Account access",
+    "recuperacao": "Account recovery",
+    "convite": "Access invitation",
+    "headlineFirst": "Your work,",
+    "headlineSecond": "all in one place.",
+    "intro": "Track projects, requests, and conversations in one organized workspace.",
+    "projects": "Projects and milestones",
+    "communication": "Centralized communication",
+    "individual": "Individual account access",
+    "footer": "Admin dashboard and client portal"
+  },
+  "login": {
+    "title": "Sign in to your dashboard",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "forgot": "Forgot my password",
+    "help": "Contact the administrator through your usual support channel to request a recovery link or code.",
+    "haveCode": "I already have a code",
+    "invalid": "Invalid email or password",
+    "connection": "Could not connect to the server."
+  },
+  "reset": {
+    "length": "Your new password must be between 8 and 128 characters.",
+    "mismatch": "Passwords do not match.",
+    "failure": "Could not reset your password.",
+    "success": "Password reset",
+    "signInAgain": "Sign in again with your new password.",
+    "goLogin": "Go to sign in",
+    "choose": "Choose your new password",
+    "title": "Reset password",
+    "temporaryHelp": "For security, change your temporary password before accessing your projects.",
+    "codeHelp": "Use the code sent by the administrator. The link can only be used once.",
+    "code": "Recovery code",
+    "newPassword": "New password",
+    "confirm": "Confirm new password",
+    "signOut": "Sign out",
+    "back": "Back to sign in"
+  },
+  "invite": {
+    "invalid": "Invalid invitation.",
+    "unavailable": "Invitation unavailable.",
+    "validateFailure": "Could not validate the invitation.",
+    "registerFailure": "Could not complete registration.",
+    "title": "Funilador",
+    "subtitle": "Access invitation",
+    "unavailableTitle": "Invitation unavailable",
+    "name": "Name",
+    "namePlaceholder": "Your name",
+    "email": "Email",
+    "emailPlaceholder": "you@example.com",
+    "password": "Password",
+    "passwordPlaceholder": "Create your password",
+    "min": "At least 8 characters",
+    "submit": "Complete registration",
+    "success": "Registration complete!",
+    "successHelp": "Your account has been created successfully. You can now sign in.",
+    "goLogin": "Go to sign in"
+  }
+};

@@ -50,12 +50,12 @@ export function chavePublicaPush(): string | null {
     return configuracaoVapid()?.publicKey ?? null;
 }
 
-export async function enviarPush(inscricao: InscricaoPush, categoria?: string): Promise<"enviado" | "expirado" | "falhou" | "indisponivel"> {
+export async function enviarPush(inscricao: InscricaoPush, categoria = "novidade", idioma: unknown = "pt-BR"): Promise<"enviado" | "expirado" | "falhou" | "indisponivel"> {
     const vapidDetails = configuracaoVapid();
     if (!vapidDetails) return "indisponivel";
     if (!endpointPushValido(inscricao.endpoint)) return "falhou";
     try {
-        await webpush.sendNotification({endpoint: inscricao.endpoint, keys: {p256dh: inscricao.p256dh, auth: inscricao.auth}}, categoria ? JSON.stringify({categoria}) : undefined, {
+        await webpush.sendNotification({endpoint: inscricao.endpoint, keys: {p256dh: inscricao.p256dh, auth: inscricao.auth}}, JSON.stringify({categoria, idioma: idioma === "en" ? "en" : "pt-BR"}), {
             vapidDetails, TTL: 60, urgency: "normal", timeout: 8000,
         });
         return "enviado";

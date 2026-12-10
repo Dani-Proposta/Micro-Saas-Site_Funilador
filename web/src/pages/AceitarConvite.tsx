@@ -1,3 +1,7 @@
+import { useTranslation } from "react-i18next";
+import { alterarIdioma } from "../i18n";
+import { SeletorIdioma } from "../components/SeletorIdioma";
+import { traduzirErroAcesso } from "../i18n/errosAcesso";
 import { MolduraAcesso } from "../components/MolduraAcesso";
 import type { FormEvent } from "react";
 import { useParams, useNavigate } from "react-router";
@@ -8,10 +12,12 @@ type ConvitePublico = {
     tipo: "livre" | "vinculado";
     clienteNome: string | null;
     expiraEm: string;
+    idiomaInicial: "pt-BR" | "en";
 };
 
 export function AceitarConvite() {
 
+    const {t, i18n} = useTranslation("auth");
     const { token } = useParams();
 
     const [resultado, setResultado] = useState<{
@@ -22,7 +28,7 @@ export function AceitarConvite() {
 
     const carregando = !!token && resultado?.token !== token;
     const convite = resultado?.token === token ? resultado?.convite : null;
-    const erro = !token ? "Convite inválido." : resultado?.token === token ? resultado?.erro : null;
+    const erro = !token ? t("invite.invalid") : resultado?.token === token ? resultado?.erro : null;
 
     const navigate = useNavigate();
 
@@ -42,7 +48,10 @@ export function AceitarConvite() {
 
                 if (!resposta.ok) throw new Error(dados.erro ?? "Convite indisponível.");
 
-                if (!controller.signal.aborted) setResultado({token: tokenAtual, convite: dados, erro: null});
+                if (!controller.signal.aborted) {
+                    await alterarIdioma(dados.idiomaInicial === "en" ? "en" : "pt-BR");
+                    if (!controller.signal.aborted) setResultado({token: tokenAtual, convite: dados, erro: null});
+                }
 
             } catch (erroRecebido) {
                 if (!controller.signal.aborted) {
@@ -78,7 +87,7 @@ export function AceitarConvite() {
             const resposta = await fetch(`/api/convite/${encodeURIComponent(token)}/aceitar`, {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({nome, email, senha}),
+                body: JSON.stringify({nome, email, senha, idioma: i18n.resolvedLanguage === "en" ? "en" : "pt-BR"}),
             });
 
             const dados = await resposta.json();
@@ -99,25 +108,26 @@ export function AceitarConvite() {
             <Paper withBorder radius="md" p="xl">
                 <Stack gap="md">
 
-                    <Title order={2} ta="center">Site Funilador</Title>
-                    <Text c="dimmed" size="sm" ta="center">Convite de acesso</Text>
+                    <Title order={2} ta="center">{t("invite.title")}</Title>
+                    <Text c="dimmed" size="sm" ta="center">{t("invite.subtitle")}</Text>
+                    <SeletorIdioma disabled={carregando || cadastrando}/>
 
                     {carregando && <Loader size="sm" mx="auto"/>}
 
-                    {!carregando && erro && <Alert color="red" title="Convite indisponível">{erro}</Alert>}
+                    {!carregando && erro && <Alert color="red" title={t("invite.unavailableTitle")}>{traduzirErroAcesso(erro, i18n.resolvedLanguage ?? "pt-BR")}</Alert>}
 
                     {!carregando && convite && !cadastroConcluido && (
                         <>
                             
                         <form onSubmit={concluirCadastro}>
                             <Stack gap="md">
-                                <TextInput name="nome" label="Nome" placeholder="Seu nome" defaultValue={convite.tipo === "vinculado" ? convite.clienteNome ?? "" : ""} disabled={convite.tipo === "vinculado" || cadastrando} maxLength={150} required/>
-                                <TextInput name="email" label="E-mail" placeholder="seu@email.com" type="email" autoComplete="email" disabled={cadastrando} maxLength={254} required/>
-                                <PasswordInput name="senha" label="Senha" placeholder="Crie sua senha" description="Mínimo de 8 caracteres" autoComplete="new-password" minLength={8} maxLength={128} disabled={cadastrando} required/>
+                                <TextInput name="nome" label={t("invite.name")} placeholder={t("invite.namePlaceholder")} defaultValue={convite.tipo === "vinculado" ? convite.clienteNome ?? "" : ""} disabled={convite.tipo === "vinculado" || cadastrando} maxLength={150} required/>
+                                <TextInput name="email" label={t("invite.email")} placeholder={t("invite.emailPlaceholder")} type="email" autoComplete="email" disabled={cadastrando} maxLength={254} required/>
+                                <PasswordInput name="senha" label={t("invite.password")} placeholder={t("invite.passwordPlaceholder")} description={t("invite.min")} autoComplete="new-password" minLength={8} maxLength={128} disabled={cadastrando} required/>
 
-                                {erroCadastro && <Alert color="red">{erroCadastro}</Alert>}
+                                {erroCadastro && <Alert color="red">{traduzirErroAcesso(erroCadastro, i18n.resolvedLanguage ?? "pt-BR")}</Alert>}
 
-                                <Button type="submit" loading={cadastrando}>Concluir cadastro</Button>
+                                <Button type="submit" loading={cadastrando}>{t("invite.submit")}</Button>
                             </Stack>
                         </form>
 
@@ -125,8 +135,8 @@ export function AceitarConvite() {
                     )}
                 {cadastroConcluido && (
                     <>
-                        <Alert color="green" title="Cadastro concluído!">Sua conta foi criada com sucesso. Você já pode realizar o login.</Alert>
-                        <Button onClick={() => navigate("/login", {replace: true})}>Ir para o login</Button>
+                        <Alert color="green" title={t("invite.success")}>{t("invite.successHelp")}</Alert>
+                        <Button onClick={() => navigate("/login", {replace: true})}>{t("invite.goLogin")}</Button>
                     </>
                 )}
                 </Stack>
