@@ -3,7 +3,7 @@ import { motion } from "motion/react";
 import { IconArrowUpRight, IconCheck, IconClock, IconCoins, IconReceipt, IconSparkles } from "@tabler/icons-react";
 import { NumeroModerno, ComparativoMensal } from "../InteracaoModerna";
 import { useMovimentoReduzido } from "../../lib/contextoAparencia";
-import { formatarValor } from "../../lib/comercial";
+import { useFormatoResumo } from "../../lib/contextoMoedaResumo";
 import classes from "../../styles/BentoFinanceiro.module.css";
 
 function composicaoMensal(recebido: string, previsto: string) {
@@ -20,12 +20,14 @@ function composicaoMensal(recebido: string, previsto: string) {
 type Props = {total:string; recebido:string; previsto:string; anterior?:string; repeticao:number; abrirFinanceiro:()=>void; abrirRecebidos:()=>void; abrirPrevistos:()=>void};
 
 function Valor({valor,repeticao}: {valor:string;repeticao:number}) {
+    const formatarValor = useFormatoResumo();
     const texto = formatarValor(valor);
     // Valores excepcionais continuam legíveis em vez de estourar a largura do contador.
     return <span className={classes.valor}>{texto.length > 12 ? texto : <NumeroModerno valor={valor} moeda repeticao={repeticao}/>}</span>;
 }
 
 export function BentoFinanceiro({total,recebido,previsto,anterior,repeticao,abrirFinanceiro,abrirRecebidos,abrirPrevistos}: Props) {
+    const formatarValor = useFormatoResumo();
     const ui = useInterface();
     const reduzir = useMovimentoReduzido();
     const composicao = composicaoMensal(recebido,previsto);

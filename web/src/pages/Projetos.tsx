@@ -37,6 +37,7 @@ type Projeto = {
 type Cliente = {
     id: string;
     nome: string;
+    moedaPreferencial?: "BRL" | "USD";
 };
 
 type FiltroProjetos = "ativos" | "arquivados";
@@ -49,6 +50,10 @@ export function Projetos() {
 
     const [modalAberto, setModalAberto] = useState(false);
     const [clienteId, setClienteId] = useState<string | null>(null);
+    const [moedaOverride,setMoedaOverride] = useState<"BRL"|"USD"|null>(null);
+    const [taxaManual,setTaxaManual] = useState("");
+    const moeda = moedaOverride ?? clientes.find(c=>c.id===clienteId)?.moedaPreferencial ?? "BRL";
+    function escolherCliente(id:string|null) {setClienteId(id);setMoedaOverride(null);setTaxaManual("");}
     const [cadastroClienteAberto, setCadastroClienteAberto] = useState(false);
     const [titulo, setTitulo] = useState("");
     const [descricao, setDescricao] = useState("");
@@ -173,11 +178,11 @@ export function Projetos() {
             const resposta = await apiFetch("/api/projetos", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ clienteId, titulo, descricao }),
+                body: JSON.stringify({ clienteId, titulo, descricao, moeda, taxaManual: moeda === "USD" ? taxaManual : undefined }),
             });
 
             if (!resposta.ok) {
-                throw new Error("Falha ao criar projeto");
+                throw new Error((await resposta.json()).erro ?? "Falha ao criar projeto");
             }
 
             const novoProjeto: Omit<Projeto, "clienteNome"> = await resposta.json();
@@ -193,7 +198,7 @@ export function Projetos() {
             setBusca(""); setOrdem("padrao"); setClienteFiltro("todos");
             setParams(new URLSearchParams());
 
-            setClienteId(null);
+            escolherCliente(null);
             setTitulo("");
             setDescricao("");
             setModalAberto(false);
@@ -201,7 +206,7 @@ export function Projetos() {
 
         } catch (erro) {
             console.error(erro);
-            setErroEnvio("Não foi possível criar o projeto");
+            setErroEnvio(erro instanceof Error ? erro.message : "Não foi possível criar o projeto");
         } finally {
             setEnviando(false);
         }
@@ -250,10 +255,13 @@ export function Projetos() {
             <Select label={ui("Cliente")} value={clienteFiltro} allowDeselect={false} searchable data={[{value:"todos",label:ui("Todos os clientes")}, ...clientes.map(c=>({value:c.id,label:c.nome}))]} onChange={v=>setClienteFiltro(v ?? "todos")}/>
             </FiltrosTrabalho>
             <SegmentoModerno value={filtro} onChange={(valor) => { if (valor === "ativos" || valor === "arquivados") setFiltro(valor);}} data={[{ value: "ativos", label: <span className="funilador-segmento-label"><IconeModerno nome="projetos" tamanho={17}/>{ui("Ativos")}</span> },{ value: "arquivados", label: <span className="funilador-segmento-label"><IconeModerno nome="calendario" tamanho={17}/>{ui("Arquivados")}</span> },]}/>
-            <Modal opened={modalAberto} onClose={() => {if (cadastroClienteAberto || enviando) return; setModalAberto(false); setClienteId(null); setTitulo(""); setDescricao(""); setErroEnvio(null);}} title={ui("Novo Projeto")} centered closeOnEscape={!cadastroClienteAberto && !enviando} closeOnClickOutside={!cadastroClienteAberto && !enviando} withCloseButton={!cadastroClienteAberto && !enviando}>
+            <Modal opened={modalAberto} onClose={() => {if (cadastroClienteAberto || enviando) return; setModalAberto(false); escolherCliente(null); setTitulo(""); setDescricao(""); setErroEnvio(null);}} title={ui("Novo Projeto")} centered closeOnEscape={!cadastroClienteAberto && !enviando} closeOnClickOutside={!cadastroClienteAberto && !enviando} withCloseButton={!cadastroClienteAberto && !enviando}>
                 <form onSubmit={criarProjeto}>
                     <Stack gap="sm">
-                        <SeletorCliente clientes={clientes} value={clienteId} onChange={setClienteId} disabled={enviando} onBloqueio={setCadastroClienteAberto} onCriado={cliente => setClientes(anteriores => [...anteriores.filter(c => c.id !== cliente.id), cliente])}/>
+                        <SeletorCliente clientes={clientes} value={clienteId} onChange={escolherCliente} disabled={enviando} onBloqueio={setCadastroClienteAberto} onCriado={cliente => setClientes(anteriores => [...anteriores.filter(c => c.id !== cliente.id), cliente])}/>
+                        <Select label={ui("Moeda contratual")} data={["BRL","USD"]} value={moeda} allowDeselect={false} disabled={enviando || !clienteId} onChange={v=>{if(v==="BRL"||v==="USD"){setMoedaOverride(v);setTaxaManual("");}}}/>
+                        <Text size="xs" c="dimmed">{ui("O novo projeto herda a moeda preferencial do cliente, mas você pode alterá-la.")}</Text>
+                        {moeda === "USD" && <TextInput label={ui("Taxa manual inicial (BRL por USD)")} description={ui("Deixe vazio para consultar automaticamente a PTAX compra.")} value={taxaManual} onChange={e=>setTaxaManual(e.currentTarget.value)} inputMode="decimal" maxLength={11} disabled={enviando}/>}
                         <TextInput label={ui("Título")} required value={titulo} onChange={(event) => setTitulo(event.currentTarget.value)}/>
                         <Textarea label={ui("Descrição")} required minRows={3} value={descricao} onChange={(event) => setDescricao(event.currentTarget.value)}/>
                         {erroEnvio && <Alert color="red">{ui(erroEnvio ?? "")}</Alert>}

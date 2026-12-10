@@ -458,3 +458,15 @@ html[data-funilador-expressivo-desktop="true"][data-funilador-movimento="reduzid
 @keyframes ex-hero-reveal {from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 @keyframes ex-hero-current {from{background-position:0 0,220% 0}to{background-position:240px 0,-20% 0}}
 @keyframes ex-trajetoria-icon {0%,100%{transform:translateY(0) rotate(0)}35%{transform:translateY(-3px) rotate(-12deg)}70%{transform:translateY(-1px) rotate(8deg)}}
+
+/* B06.9 — trilha de progresso independente da iluminação; limite visível. */
+html[data-funilador-expressivo-desktop="true"] .funilador-projeto-hero[data-ex-estado="em_andamento"] {background:var(--ex-surface);}
+html[data-funilador-expressivo-desktop="true"] .funilador-projeto-hero .ex-hero-progress-fill {background:linear-gradient(95deg,color-mix(in srgb,var(--ex-estado) 13%,var(--ex-surface)),color-mix(in srgb,var(--ex-estado) 29%,var(--ex-surface)));box-shadow:inset -2px 0 0 var(--ex-estado),inset 0 -2px 0 var(--ex-estado);border-radius:inherit;}
+html[data-funilador-expressivo-desktop="true"] .ex-hero-progress-fill > span {background:repeating-linear-gradient(120deg,transparent 0 32px,color-mix(in srgb,var(--ex-estado) 18%,transparent) 32px 48px,transparent 48px 64px);background-size:74px 100%;}
+html[data-funilador-expressivo-desktop="true"] .funilador-projeto-hero {min-width:0;max-width:100%;flex-wrap:wrap;}
+html[data-funilador-expressivo-desktop="true"] .ex-projeto-controles,html[data-funilador-expressivo-desktop="true"] .funilador-projeto-acoes {min-width:0;max-width:100%;flex-wrap:wrap;}
+@media (prefers-reduced-motion:reduce){html[data-funilador-expressivo-desktop="true"] .ex-hero-progress-fill,html[data-funilador-expressivo-desktop="true"] .ex-hero-progress-fill > span {animation:none!important;transition:none!important;}}
+
+html[data-funilador-expressivo-desktop="true"]:not([data-funilador-movimento="reduzido"]) .ex-hero-progress-fill > span {animation:ex-hero-faixas-b069 3.6s linear infinite;}
+@keyframes ex-hero-faixas-b069 {from{background-position:0 0}to{background-position:74px 0}}
+@media(prefers-reduced-motion:reduce){html[data-funilador-expressivo-desktop="true"] .ex-hero-progress-fill > span {animation:none!important;}}

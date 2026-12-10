@@ -1,3 +1,4 @@
+import { ReferenciasProjeto } from "../components/ReferenciasProjeto";
 import { useInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { useExpressivo } from "../lib/contextoAparencia";
@@ -67,7 +68,7 @@ export function ProjetoDetalhes() {
         setAba(abaInicial);
     }
     const [projeto, setProjeto] = useState<Projeto | null>(null);
-    const atualizarMarcos = useCallback((dados: ResumoMarcos) => setProjeto(anterior => anterior && anterior.id === dados.id ? {...anterior, progresso: dados.progresso, modoProgresso: dados.modoProgresso, atualizadaEm: dados.atualizadaEm, valorAcordado: dados.valorAcordado, prazoAcordado: dados.prazoAcordado} : anterior), []);
+    const atualizarMarcos = useCallback((dados: ResumoMarcos) => setProjeto(anterior => anterior && anterior.id === dados.id ? {...anterior, progresso: dados.progresso, modoProgresso: dados.modoProgresso, atualizadaEm: dados.atualizadaEm, valorAcordado: dados.valorAcordado, prazoAcordado: dados.prazoAcordado, moeda: dados.moeda ?? anterior.moeda, moedaBloqueada:dados.moedaBloqueada??anterior.moedaBloqueada} : anterior), []);
     const [carregando, setCarregando] = useState(true);
     const [erro, setErro] = useState<string | null>(null);
 
@@ -296,7 +297,7 @@ export function ProjetoDetalhes() {
             {erroStatus && <Alert color="red">{ui(erroStatus ?? "")}</Alert>}
             {erroArquivo && !confirmarArquivamento && (<Alert color="red">{ui(erroArquivo ?? "")}</Alert>)}
             
-            <div className={`${classes.dados} funilador-projeto-metricas`}><div><IconeModerno nome="financeiro" tamanho={22}/><Text size="xs" c="dimmed">{ui("Valor acordado")}</Text><Text size="sm" fw={600}>{<NumeroModerno valor={projeto.valorAcordado} moeda/>}</Text></div><div><IconeModerno nome="calendario" tamanho={22}/><Text size="xs" c="dimmed">{ui("Prazo acordado")}</Text><Text size="sm" fw={600}>{formatarPrazo(projeto.prazoAcordado)}</Text></div><div><IconeModerno nome="grafico" tamanho={22}/><Text size="xs" c="dimmed">{ui("Progresso")}</Text><Text size="sm" fw={600}>{projeto.progresso == null ? ui("Não definido") : <NumeroModerno valor={projeto.progresso} percentual/>}</Text></div></div>
+            <div className={`${classes.dados} funilador-projeto-metricas`}><div><IconeModerno nome="financeiro" tamanho={22}/><Text size="xs" c="dimmed">{ui("Valor acordado")}</Text><Text size="sm" fw={600}>{<NumeroModerno valor={projeto.valorAcordado} moeda codigoMoeda={projeto.moeda ?? "BRL"}/>}</Text></div><div><IconeModerno nome="calendario" tamanho={22}/><Text size="xs" c="dimmed">{ui("Prazo acordado")}</Text><Text size="sm" fw={600}>{formatarPrazo(projeto.prazoAcordado)}</Text></div><div><IconeModerno nome="grafico" tamanho={22}/><Text size="xs" c="dimmed">{ui("Progresso")}</Text><Text size="sm" fw={600}>{projeto.progresso == null ? ui("Não definido") : <NumeroModerno valor={projeto.progresso} percentual/>}</Text></div></div>
             <Tabs value={aba} onChange={setAba} keepMounted className={classes.pagina}>
                 <AbasNavegacao className={classes.abas}><Tabs.Tab value="geral">{ui("Visão geral")}</Tabs.Tab><Tabs.Tab value="comercial">{ui("Dados comerciais")}</Tabs.Tab><Tabs.Tab value="marcos">{ui("Marcos e pagamentos")}</Tabs.Tab></AbasNavegacao>
                 <Tabs.Panel value="geral" pt="sm"><Stack gap="sm">
@@ -335,7 +336,7 @@ export function ProjetoDetalhes() {
                 </Stack>
             </Card>
                 </Stack></Tabs.Panel>
-                <Tabs.Panel value="comercial" pt="sm"><DadosComerciaisProjeto key={projeto.id} projeto={projeto} onSalvo={dados => setProjeto(anterior => anterior && anterior.id === dados.id ? {...anterior, ...dados} : anterior)}/></Tabs.Panel>
+                <Tabs.Panel value="comercial" pt="sm"><Stack gap="sm"><DadosComerciaisProjeto key={projeto.id} projeto={projeto} onSalvo={dados => setProjeto(anterior => anterior && anterior.id === dados.id ? {...anterior, ...dados} : anterior)}/>{aba === "comercial" && projeto.moeda === "USD" && <ReferenciasProjeto key={`${projeto.id}-${projeto.moeda}`} projetoId={projeto.id} arquivado={!!projeto.arquivadaEm}/>}</Stack></Tabs.Panel>
                 <Tabs.Panel value="marcos" pt="sm"><MarcosProjeto key={`marcos-${projeto.id}-${new URLSearchParams(location.search).get("marco") ?? ""}`} projeto={projeto} onAtualizado={atualizarMarcos} focoMarco={new URLSearchParams(location.search).get("marco") ?? undefined}/></Tabs.Panel>
             </Tabs>
         </Stack>

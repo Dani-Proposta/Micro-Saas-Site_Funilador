@@ -22,7 +22,7 @@ export function DetalhesSolicitacao({solicitacao, onClose, acoes, ocupado = fals
                         </Group>
                         {solicitacao.clienteNome && <Text size="sm" c="dimmed">{ui("Cliente:")}{" "}{solicitacao.clienteNome}</Text>}
                         <Text size="xs" c="dimmed">{ui("Criada em:")}{" "}{new Date(solicitacao.criadaEm).toLocaleString("pt-BR")}</Text>
-                        <div className={classes.dados}><div><Text size="xs" c="dimmed">{ui("Orçamento esperado")}</Text><Text size="sm" fw={500}>{formatarValor(solicitacao.orcamentoEsperado)}</Text></div><div><Text size="xs" c="dimmed">{ui("Prazo esperado")}</Text><Text size="sm" fw={500}>{formatarPrazo(solicitacao.prazoEsperado)}</Text></div></div>
+                        <div className={classes.dados}><div><Text size="xs" c="dimmed">{ui("Orçamento esperado")}</Text><Text size="sm" fw={500}>{formatarValor(solicitacao.orcamentoEsperado,solicitacao.moeda??"BRL")}</Text></div><div><Text size="xs" c="dimmed">{ui("Prazo esperado")}</Text><Text size="sm" fw={500}>{formatarPrazo(solicitacao.prazoEsperado)}</Text></div></div>
                         <Divider/>
                         <Text fw={600} size="sm">{ui("Descrição")}</Text>
                         <Text size="sm" style={{whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}>{solicitacao.descricao}</Text>

@@ -45,7 +45,7 @@ export function MeusProjetos() {
     const expressivo=useExpressivo();
 
     const [projetos, setProjetos] = useState<Projeto[]>([]);
-    const atualizarMarcos = useCallback((dados: ResumoMarcos) => setProjetos(anteriores => anteriores.map(p => p.id === dados.id ? {...p, progresso: dados.progresso, modoProgresso: dados.modoProgresso, atualizadaEm: dados.atualizadaEm, valorAcordado: dados.valorAcordado, prazoAcordado: dados.prazoAcordado, entregasPendentes: p.status === "cancelado" ? 0 : dados.marcos.filter(m => m.status === "aguardando_validacao").length} : p)), []);
+    const atualizarMarcos = useCallback((dados: ResumoMarcos) => setProjetos(anteriores => anteriores.map(p => p.id === dados.id ? {...p, progresso: dados.progresso, modoProgresso: dados.modoProgresso, atualizadaEm: dados.atualizadaEm, valorAcordado: dados.valorAcordado, moeda:dados.moeda??p.moeda, prazoAcordado: dados.prazoAcordado, entregasPendentes: p.status === "cancelado" ? 0 : dados.marcos.filter(m => m.status === "aguardando_validacao").length} : p)), []);
     const [params, setParams] = useSearchParams();
     const navigate = useNavigate();
     const location = useLocation();
@@ -134,7 +134,7 @@ export function MeusProjetos() {
                 {projetosVisiveis.map(projeto=><CartaoRegistro key={projeto.id} className={classes.card} tipo="projetos" estado={projeto.status}>
                     <div className={classes.cardTopo}><IconeModerno nome="projetos" tamanho={22}/><Text fw={650} className={`${classes.quebra} funilador-registro-titulo`}>{projeto.titulo}</Text><Badge variant="light" color={statusProjeto[projeto.status].color}>{ui(statusProjeto[projeto.status].label)}</Badge></div>
                     <Text size="sm" c="dimmed" lineClamp={2} className={`${classes.quebra} funilador-registro-descricao`}>{projeto.descricao}</Text>
-                    <div className={classes.dados}><div><Text size="xs" c="dimmed">{ui("Valor acordado")}</Text><Text size="sm" fw={500}>{<NumeroModerno valor={projeto.valorAcordado} moeda/>}</Text></div><div><Text size="xs" c="dimmed">{ui("Prazo acordado")}</Text><Text size="sm" fw={500}>{formatarPrazo(projeto.prazoAcordado)}</Text></div></div>
+                    <div className={classes.dados}><div><Text size="xs" c="dimmed">{ui("Valor acordado")}</Text><Text size="sm" fw={500}>{<NumeroModerno valor={projeto.valorAcordado} moeda codigoMoeda={projeto.moeda ?? "BRL"}/>}</Text></div><div><Text size="xs" c="dimmed">{ui("Prazo acordado")}</Text><Text size="sm" fw={500}>{formatarPrazo(projeto.prazoAcordado)}</Text></div></div>
                     {expressivo ? <ProgressoCartaoExpressivo valor={projeto.progresso}/> : <><Group justify="space-between"><Text size="xs" c="dimmed">{ui("Progresso")}</Text><Text size="xs">{projeto.progresso == null ? ui("Não definido") : <NumeroModerno valor={projeto.progresso} percentual/>}</Text></Group>{projeto.progresso != null && <ProgressoModerno valor={projeto.progresso}/>}</>}
                     <div className={classes.cardAcoes}>{projeto.entregasPendentes > 0 && <Button size="xs" color="yellow" variant="light" onClick={()=>abrirValidacao(projeto.id)}>{ui("Validar (")}{projeto.entregasPendentes})</Button>}<Button className="funilador-abrir-cartao funilador-acao-compacta" aria-label={`Ver projeto ${projeto.titulo}`} size="xs" variant="light" onClick={()=>abrirProjeto(projeto.id)}><span>{ui("Ver projeto")}</span> <IconeModerno nome="abrir" tamanho={15}/></Button></div>
                 </CartaoRegistro>)}

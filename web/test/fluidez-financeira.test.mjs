@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+const ler=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+test('dashboard consulta o par e não reinicia carregamento por mudança de visão',()=>{const s=ler('../src/components/FinanceiroDashboard.tsx');assert.match(s,/api\/dashboard\/financeiro\/moedas/);assert.match(s,/},\[revisao,ativo\]\);/);assert.match(s,/const atual=consulta;/);assert.doesNotMatch(s,/consulta\?\.visao===visao/);});
+test('contador mantém identidade durante mudança de valor e moeda',()=>{const s=ler('../src/components/InteracaoModerna.tsx');assert.match(s,/<NumeroRolante key=\{repeticao\}/);assert.doesNotMatch(s,/key=\{`\$\{repeticao\}-\$\{n\}/);});
+test('formulário de cliente usa perfil confirmado e não oferece seletor de moeda',()=>{const s=ler('../src/pages/MinhasSolicitacoes.tsx');assert.match(s,/const moeda = moedaPreferencial;/);assert.match(s,/if\(!d.confirmada\)throw new Error/);assert.doesNotMatch(s,/moedaEscolhida/);});

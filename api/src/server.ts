@@ -8,6 +8,12 @@ import { fileURLToPath } from "node:url";
 import type { PoolClient } from "pg";
 
 import { pool } from "./db.ts";
+import { SOLICITACAO_CLIENTE_SQL } from "./lib/solicitacao-cliente.ts";
+import { ErroCambio, hojeCambio } from "./lib/cambio.ts";
+import { consultarPtaxPersistente } from "./lib/ptax-persistente.ts";
+import { moedaConsulta } from "./lib/moeda-consulta.ts";
+import { PENDENCIAS_ADMIN_SQL, PENDENCIAS_CLIENTE_SQL, RESUMO_FINANCEIRO_SQL, DETALHES_FINANCEIROS_SQL } from "./lib/consultas-financeiras.ts";
+import { uuidValido, moedaValida, dataReferenciaValida, normalizarTaxa, motivoValido } from "./lib/referencia-projeto.ts";
 
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 
@@ -609,7 +615,7 @@ function lerNotificacoes(lado: "admin" | "cliente") {
 function valorComercial(valor: unknown): string | null {
     if (valor === undefined || valor === null || valor === "") return null;
     if (typeof valor !== "string" || !/^\d{1,10}(?:[.,]\d{1,2})?$/.test(valor.trim())) {
-        throw new ErroConversa(400, "Informe um valor válido em reais");
+        throw new ErroConversa(400, "Informe um valor válido");
     }
     return valor.trim().replace(",", ".");
 }
@@ -656,7 +662,7 @@ async function carregarMarcos(db: PoolClient | typeof pool, id: string, clienteI
         SELECT p.id, p.modo_progresso AS "modoProgresso",
             funilador_progresso_projeto(p.id, p.modo_progresso, p.progresso) AS progresso,
             p.atualizada_em AS "atualizadaEm",
-            p.valor_acordado::text AS "valorAcordado",
+            p.moeda, p.moeda_bloqueada AS "moedaBloqueada", p.valor_acordado::text AS "valorAcordado",
             to_char(p.prazo_acordado, 'YYYY-MM-DD') AS "prazoAcordado",
             COALESCE(SUM(m.recebido), 0)::text AS "totalPago",
             COALESCE(SUM(CASE WHEN m.saldo_dispensado THEN m.recebido ELSE COALESCE(m.valor, 0) END), 0)::text AS "valorDistribuido",
@@ -683,7 +689,12 @@ async function carregarMarcos(db: PoolClient | typeof pool, id: string, clienteI
     if (clienteId !== null) {
         delete dados.valorDistribuido;
         delete dados.valorRestante;
-        for (const marco of dados.marcos) delete marco.oculto;
+        for (const marco of dados.marcos) {delete marco.oculto; for (const pagamento of marco.pagamentos ?? []) delete pagamento.taxaEfetiva;}
+    }
+    if(clienteId === null){
+        const cambio = await db.query(`SELECT pg.id,pg.taxa_efetiva_vigente::text AS "taxaEfetiva",pg.taxa_referencia::text AS "taxaReferencia",to_char(pg.data_referencia,'YYYY-MM-DD') AS "dataReferencia",pg.referencia_contingencia AS "referenciaContingencia",CASE WHEN pg.taxa_efetiva_vigente IS NOT NULL THEN round(pg.valor*pg.taxa_efetiva_vigente,2)::text END AS "equivalenteBRL",CASE WHEN pg.taxa_referencia IS NOT NULL THEN round(pg.valor*pg.taxa_referencia,2)::text END AS "equivalenteReferenciaBRL" FROM public.funilador_pagamentos_cambio pg JOIN public.projetos_marcos m ON m.id=pg.marco_id WHERE m.projeto_id=$1 AND pg.moeda='USD'`,[id]);
+        const mapa=new Map(cambio.rows.map(r=>[r.id,r]));
+        for(const marco of dados.marcos) for(const pagamento of marco.pagamentos??[]) Object.assign(pagamento,mapa.get(pagamento.id)??{});
     }
     return dados;
 }
@@ -721,7 +732,7 @@ function dadosProposta(corpo: Record<string, unknown>) {
     const total = valorComercial(corpo.novoTotal);
     const prazo = prazoComercial(corpo.novoPrazo);
     if (tipo === "dados" && total === null && prazo === null) throw new ErroConversa(400, "Informe o novo valor ou prazo");
-    return {tipo, titulo: titulo.trim(), descricao: descricao.trim() || null, valor, entrega, vencimento, total, prazo};
+    return {tipo, titulo: titulo.trim(), descricao: descricao.trim() || null, valor, entrega, vencimento, total, prazo, moeda: corpo.moeda ?? "BRL"};
 }
 
 //travar conversa e projeto para negociar
@@ -731,7 +742,7 @@ async function travarNegociacao(db: PoolClient, id: string, clienteId: string | 
     const c = conversa.rows[0];
     if (!c) throw new ErroConversa(404, "Conversa de projeto não encontrada");
     if (c.arquivada_em) throw new ErroConversa(409, "Conversa arquivada");
-    const projeto = await db.query(`SELECT id, status, arquivada_em, valor_acordado::text AS total, to_char(prazo_acordado,'YYYY-MM-DD') AS prazo FROM projetos WHERE id = $1 AND cliente_id = $2 FOR UPDATE`, [c.projeto_id, c.cliente_id]);
+    const projeto = await db.query(`SELECT id, status, arquivada_em, moeda, valor_acordado::text AS total, to_char(prazo_acordado,'YYYY-MM-DD') AS prazo FROM projetos WHERE id = $1 AND cliente_id = $2 FOR UPDATE`, [c.projeto_id, c.cliente_id]);
     const p = projeto.rows[0];
     if (!p || p.arquivada_em || !["planejado", "em_andamento"].includes(p.status)) throw new ErroConversa(409, "Projeto indisponível para negociação");
     return p;
@@ -746,9 +757,10 @@ async function mensagemNegociacao(db: PoolClient, conversa: string, usuario: str
 }
 
 //registrar proposta sem alterar o projeto
-async function criarProposta(db: PoolClient, conversa: string, usuario: string, lado: "admin" | "cliente", projeto: {total: string | null; prazo: string | null}, dados: ReturnType<typeof dadosProposta>, anterior: string | null = null) {
+async function criarProposta(db: PoolClient, conversa: string, usuario: string, lado: "admin" | "cliente", projeto: {total: string | null; prazo: string | null; moeda: "BRL"|"USD"}, dados: ReturnType<typeof dadosProposta>, anterior: string | null = null) {
+    if (dados.moeda !== projeto.moeda) throw new ErroConversa(409,"A moeda do projeto mudou. Atualize a página.");
     const mensagem = await mensagemNegociacao(db, conversa, usuario, lado, anterior ? "Contraproposta" : "Nova proposta", `${anterior ? "Contraproposta" : "Proposta"}: ${dados.titulo}`);
-    const resultado = await db.query(`INSERT INTO projetos_propostas (conversa_id, mensagem_id, anterior_id, autor_tipo, tipo, titulo, descricao, valor, prazo_entrega, vencimento, novo_total, novo_prazo, total_base, prazo_base) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`, [conversa, mensagem, anterior, lado, dados.tipo, dados.titulo, dados.descricao, dados.valor, dados.entrega, dados.vencimento, dados.total, dados.prazo, projeto.total, projeto.prazo]);
+    const resultado = await db.query(`INSERT INTO projetos_propostas (conversa_id, mensagem_id, anterior_id, autor_tipo, tipo, titulo, descricao, valor, prazo_entrega, vencimento, novo_total, novo_prazo, total_base, prazo_base, moeda) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`, [conversa, mensagem, anterior, lado, dados.tipo, dados.titulo, dados.descricao, dados.valor, dados.entrega, dados.vencimento, dados.total, dados.prazo, projeto.total, projeto.prazo, projeto.moeda]);
     return {id: resultado.rows[0].id as string, mensagem};
 }
 
@@ -792,9 +804,10 @@ function rotaDecidirProposta(lado: "admin" | "cliente") {
             if (typeof id !== "string" || !uuidConversa.test(id) || typeof propostaId !== "string" || !uuidConversa.test(propostaId) || !["aceitar", "recusar", "contrapor", "retirar"].includes(acao)) throw new ErroConversa(400, "Decisão inválida");
             const resultado = await transacaoConversa(async db => {
                 const projeto = await travarNegociacao(db, id, lado === "cliente" ? res.locals.cliente.id : null);
-                const consulta = await db.query(`SELECT id, autor_tipo, tipo, titulo, descricao, valor::text, to_char(prazo_entrega,'YYYY-MM-DD') AS prazo_entrega, to_char(vencimento,'YYYY-MM-DD') AS vencimento, novo_total::text, to_char(novo_prazo,'YYYY-MM-DD') AS novo_prazo, total_base::text, to_char(prazo_base,'YYYY-MM-DD') AS prazo_base, status FROM projetos_propostas WHERE id = $1 AND conversa_id = $2 FOR UPDATE`, [propostaId, id]);
+                const consulta = await db.query(`SELECT id, autor_tipo, tipo, titulo, descricao, valor::text, to_char(prazo_entrega,'YYYY-MM-DD') AS prazo_entrega, to_char(vencimento,'YYYY-MM-DD') AS vencimento, novo_total::text, to_char(novo_prazo,'YYYY-MM-DD') AS novo_prazo, total_base::text, to_char(prazo_base,'YYYY-MM-DD') AS prazo_base, status, moeda FROM projetos_propostas WHERE id = $1 AND conversa_id = $2 FOR UPDATE`, [propostaId, id]);
                 const proposta = consulta.rows[0];
                 if (!proposta) throw new ErroConversa(404, "Proposta não encontrada");
+                if (proposta.moeda !== projeto.moeda) throw new ErroConversa(409,"A moeda do projeto mudou. Atualize a página.");
                 if (proposta.status !== "pendente") throw new ErroConversa(409, "Esta proposta já foi resolvida");
                 if ((proposta.autor_tipo === lado) !== (acao === "retirar")) throw new ErroConversa(403, "Você não pode realizar esta ação");
                 let marcoId: string | null = null;
@@ -823,6 +836,7 @@ function rotaDecidirProposta(lado: "admin" | "cliente") {
 async function carregarConta(db: PoolClient | typeof pool, usuarioId: string, admin: boolean) {
     const resultado = await db.query(`
         SELECT COALESCE(c.nome, u.name) AS nome, u.email, $2::boolean AS admin,
+            u."createdAt" AS "criadaEm",
             cfg.tema, COALESCE(cfg.estilo, 'moderno') AS estilo, COALESCE(cfg.acento, 'grape') AS acento,
             COALESCE(cfg.densidade, 'normal') AS densidade, COALESCE(cfg.movimento, 'sistema') AS movimento,
             COALESCE(cfg.paleta, 'neutra') AS paleta,
@@ -966,6 +980,26 @@ app.get("/api/me", (_req, res) => {
     res.json(res.locals.cliente);
 });
 
+// Preferência monetária do próprio cliente, nunca altera contratos existentes.
+app.get("/api/me/moeda-preferencial", async (_req, res) => {
+    try {
+        const r = await pool.query(`SELECT c.id AS "clienteId", c.moeda_preferencial AS "moedaPreferencial", c.moeda_preferencial_confirmada AS "confirmada", CASE WHEN u.idioma='en' THEN 'USD' ELSE 'BRL' END AS "moedaSugerida" FROM public.clientes c LEFT JOIN public.usuarios_configuracoes u ON u.usuario_id=c.usuario_id WHERE c.id = $1 AND c.usuario_id = $2`, [res.locals.cliente.id,res.locals.usuarioId]);
+        if (!r.rows.length) {res.status(404).json({erro:"Cliente não encontrado"}); return;}
+        res.json(r.rows[0]);
+    } catch (e) {console.error("Consulta de preferência monetária",e);res.status(500).json({erro:"Não foi possível consultar a moeda preferencial."});}
+});
+app.patch("/api/me/moeda-preferencial", async (req,res) => {
+    if (!req.is("application/json")) {res.status(415).json({erro:"Envie dados em JSON"});return;}
+    const {clienteId, moedaPreferencial} = req.body ?? {};
+    if (clienteId !== res.locals.cliente.id) {res.status(409).json({erro:"A sessão mudou. Tente novamente."});return;}
+    if (!moedaValida(moedaPreferencial)) {res.status(400).json({erro:"Moeda preferencial inválida."});return;}
+    try {
+        const r=await pool.query(`UPDATE public.clientes SET moeda_preferencial=$3, moeda_preferencial_confirmada=true WHERE id=$1 AND usuario_id=$2 RETURNING id AS "clienteId", moeda_preferencial AS "moedaPreferencial", moeda_preferencial_confirmada AS "confirmada"`,[res.locals.cliente.id,res.locals.usuarioId,moedaPreferencial]);
+        if (!r.rows.length) {res.status(404).json({erro:"Cliente não encontrado"});return;}
+        res.json(r.rows[0]);
+    } catch (e) {console.error("Alteração de preferência monetária",e);res.status(500).json({erro:"Não foi possível salvar a moeda preferencial."});}
+});
+
 //admin: carregar dashboard
 app.get("/api/dashboard", async (req, res) => {
     try {
@@ -1002,84 +1036,7 @@ app.get("/api/dashboard", async (req, res) => {
 //admin: pendências operacionais
 app.get("/api/dashboard/pendencias", async (_req, res) => {
     try {
-        const resultado = await pool.query(`
-            WITH periodo AS (SELECT (NOW() AT TIME ZONE 'America/Sao_Paulo')::date AS hoje),
-            ativos AS (
-                SELECT p.*, c.nome AS cliente FROM projetos p JOIN clientes c ON c.id = p.cliente_id
-                WHERE p.arquivada_em IS NULL AND p.status IN ('planejado','em_andamento')
-            ), pagamentos AS (
-                SELECT m.id, m.projeto_id, m.titulo, m.vencimento, m.saldo, m.cobranca_iniciada, m.bloqueia_progresso,
-                    p.titulo AS projeto, c.nome AS cliente
-                FROM funilador_marcos_resumo m JOIN projetos p ON p.id = m.projeto_id JOIN clientes c ON c.id = p.cliente_id
-                WHERE m.saldo > 0 AND NOT (p.status = 'cancelado' AND NOT m.cobranca_iniciada
-                    AND m.status NOT IN ('concluido','cancelado','aguardando_validacao'))
-            ), ultimas AS (
-                SELECT cv.id, cv.projeto_id, cv.titulo, c.nome AS cliente, msg.remetente_tipo, msg.enviada_em,
-                    COALESCE(msg.enviada_em, cv.criada_em) AS atividade
-                FROM conversas cv JOIN clientes c ON c.id = cv.cliente_id
-                LEFT JOIN LATERAL (SELECT remetente_tipo, enviada_em FROM mensagens WHERE conversa_id = cv.id
-                    ORDER BY enviada_em DESC, id DESC LIMIT 1) msg ON TRUE
-                WHERE cv.arquivada_em IS NULL
-            ), pendencias AS (
-                SELECT 'pagamento_atrasado'::text AS categoria, m.titulo AS titulo, m.projeto || ' · ' || m.cliente AS subtitulo,
-                    m.projeto_id AS projeto_id, m.id AS marco_id, NULL::uuid AS conversa_id, m.vencimento AS data,
-                    m.saldo::text AS valor, 'Pagamento vencido'::text AS detalhe
-                FROM pagamentos m CROSS JOIN periodo WHERE m.vencimento < hoje
-                UNION ALL
-                SELECT 'pagamento_pendente', m.titulo, m.projeto || ' · ' || m.cliente, m.projeto_id, m.id, NULL, m.vencimento,
-                    m.saldo::text, CASE WHEN m.bloqueia_progresso THEN 'Aguardando pagamento para prosseguir' ELSE 'Cobrança iniciada' END
-                FROM pagamentos m CROSS JOIN periodo WHERE (m.cobranca_iniciada OR m.bloqueia_progresso) AND (m.vencimento IS NULL OR m.vencimento >= hoje)
-                UNION ALL
-                SELECT CASE WHEN p.prazo_acordado < hoje THEN 'entrega_atrasada' ELSE 'entrega_proxima' END,
-                    p.titulo, p.cliente, p.id, NULL, NULL, p.prazo_acordado, NULL, 'Prazo do projeto'
-                FROM ativos p CROSS JOIN periodo WHERE p.prazo_acordado <= hoje + 7
-                UNION ALL
-                SELECT CASE WHEN m.prazo_entrega < hoje THEN 'entrega_atrasada' ELSE 'entrega_proxima' END,
-                    m.titulo, p.titulo || ' · ' || p.cliente, p.id, m.id, NULL, m.prazo_entrega, NULL, 'Prazo do marco'
-                FROM projetos_marcos m JOIN ativos p ON p.id = m.projeto_id CROSS JOIN periodo
-                WHERE m.status IN ('pendente','em_andamento') AND m.prazo_entrega <= hoje + 7
-                UNION ALL
-                SELECT 'prioridade_alta', p.titulo, p.cliente, p.id, NULL, NULL, p.prazo_acordado, NULL, 'Prioridade alta'
-                FROM ativos p WHERE p.prioridade = 'alta'
-                UNION ALL
-                SELECT 'sem_atualizacao', p.titulo, p.cliente, p.id, NULL, NULL,
-                    (p.atualizada_em AT TIME ZONE 'America/Sao_Paulo')::date, NULL, 'Sem atualização há pelo menos 7 dias'
-                FROM ativos p WHERE p.status = 'em_andamento' AND p.atualizada_em <= NOW() - interval '7 days'
-                UNION ALL
-                SELECT 'aguardando_resposta', u.titulo, u.cliente, u.projeto_id, NULL, u.id,
-                    (u.enviada_em AT TIME ZONE 'America/Sao_Paulo')::date, NULL, 'Cliente aguarda resposta há pelo menos 24 horas'
-                FROM ultimas u WHERE u.remetente_tipo = 'cliente' AND u.enviada_em <= NOW() - interval '24 hours'
-                UNION ALL
-                SELECT 'conversa_inativa', u.titulo, u.cliente, p.id, NULL, u.id,
-                    (u.atividade AT TIME ZONE 'America/Sao_Paulo')::date, NULL, 'Sem mensagens há pelo menos 7 dias'
-                FROM ultimas u JOIN ativos p ON p.id = u.projeto_id
-                WHERE p.status = 'em_andamento' AND u.atividade <= NOW() - interval '7 days'
-                    AND NOT (COALESCE(u.remetente_tipo,'') = 'cliente' AND u.enviada_em <= NOW() - interval '24 hours')
-                UNION ALL
-                SELECT 'proposta_pendente', n.titulo, p.titulo || ' · ' || p.cliente, p.id, NULL, cv.id,
-                    (n.criada_em AT TIME ZONE 'America/Sao_Paulo')::date, NULL,
-                    CASE WHEN n.autor_tipo = 'cliente' THEN 'Aguardando sua resposta' ELSE 'Aguardando resposta do cliente' END
-                FROM projetos_propostas n JOIN conversas cv ON cv.id = n.conversa_id JOIN ativos p ON p.id = cv.projeto_id
-                WHERE n.status = 'pendente' AND cv.arquivada_em IS NULL
-                UNION ALL
-                SELECT 'validacao_pendente', m.titulo, p.titulo || ' · ' || p.cliente, p.id, m.id, NULL,
-                    (m.atualizada_em AT TIME ZONE 'America/Sao_Paulo')::date, NULL, 'Aguardando validação do cliente'
-                FROM projetos_marcos m JOIN ativos p ON p.id = m.projeto_id WHERE m.status = 'aguardando_validacao'
-                UNION ALL
-                SELECT 'reabertura_pendente', cv.titulo, c.nome, cv.projeto_id, NULL, cv.id,
-                    (rr.solicitada_em AT TIME ZONE 'America/Sao_Paulo')::date, NULL, 'Solicitação de reabertura'
-                FROM conversas_reaberturas rr JOIN conversas cv ON cv.id = rr.conversa_id JOIN clientes c ON c.id = cv.cliente_id
-                WHERE rr.status = 'pendente' AND cv.arquivada_em IS NOT NULL
-            ), ordenadas AS (
-                SELECT *, COUNT(*) OVER (PARTITION BY categoria)::int AS total,
-                    SUM(valor::numeric) OVER (PARTITION BY categoria)::text AS total_valor,
-                    ROW_NUMBER() OVER (PARTITION BY categoria ORDER BY data NULLS LAST, titulo, projeto_id, marco_id, conversa_id) AS ordem
-                FROM pendencias
-            )
-            SELECT categoria, titulo, subtitulo, projeto_id AS "projetoId", marco_id AS "marcoId", conversa_id AS "conversaId",
-                to_char(data,'YYYY-MM-DD') AS data, valor, detalhe, total, total_valor AS "totalValor"
-            FROM ordenadas WHERE ordem <= 100 ORDER BY categoria, ordem
-        `);
+        const resultado = await pool.query(PENDENCIAS_ADMIN_SQL);
         res.set("Cache-Control", "no-store");
         res.json(resultado.rows);
     } catch (erro) {
@@ -1089,79 +1046,27 @@ app.get("/api/dashboard/pendencias", async (_req, res) => {
 });
 
 //admin: resumo financeiro
-app.get("/api/dashboard/financeiro", async (_req, res) => {
+// Rota somente administrativa, protegida pelo middleware /api/dashboard.
+app.get("/api/dashboard/financeiro/cambio", async (req, res) => {
     try {
-        const resultado = await pool.query(`
-            WITH periodo AS (
-                SELECT hoje, date_trunc('month', hoje::timestamp)::date AS inicio,
-                    (date_trunc('month', hoje::timestamp) + interval '1 month')::date AS proximo,
-                    (date_trunc('month', hoje::timestamp) + interval '6 months')::date AS limite
-                FROM (SELECT (NOW() AT TIME ZONE 'America/Sao_Paulo')::date AS hoje) d
-            ), recebimentos AS (
-                SELECT pg.id, pg.valor, pg.recebido_em, m.projeto_id, m.titulo AS marco,
-                    p.titulo AS projeto, c.nome AS cliente
-                FROM marcos_pagamentos pg JOIN projetos_marcos m ON m.id = pg.marco_id
-                JOIN projetos p ON p.id = m.projeto_id JOIN clientes c ON c.id = p.cliente_id
-                WHERE pg.anulado_em IS NULL
-            ), pagos AS (
-                SELECT m.id, COALESCE(SUM(pg.valor) FILTER (WHERE pg.anulado_em IS NULL), 0) AS recebido
-                FROM projetos_marcos m LEFT JOIN marcos_pagamentos pg ON pg.marco_id = m.id GROUP BY m.id
-            ), marcos AS (
-                SELECT m.id, m.projeto_id, m.titulo AS marco, p.titulo AS projeto, c.nome AS cliente,
-                    m.vencimento, m.cobranca_iniciada, m.bloqueia_progresso,
-                    p.arquivada_em IS NOT NULL AS arquivado,
-                    CASE WHEN m.saldo_dispensado THEN pg.recebido ELSE COALESCE(m.valor,0) END AS distribuido,
-                    CASE WHEN m.saldo_dispensado OR (p.status = 'cancelado' AND NOT m.cobranca_iniciada
-                        AND m.status NOT IN ('concluido','cancelado','aguardando_validacao')) THEN 0
-                        ELSE GREATEST(COALESCE(m.valor,0) - pg.recebido, 0) END AS saldo
-                FROM projetos_marcos m JOIN pagos pg ON pg.id = m.id
-                JOIN projetos p ON p.id = m.projeto_id JOIN clientes c ON c.id = p.cliente_id
-            ), pendentes AS (
-                SELECT m.*, CASE WHEN vencimento IS NULL THEN 'sem_data'
-                    WHEN vencimento < hoje THEN 'atrasado'
-                    WHEN vencimento < proximo THEN 'mes' ELSE 'futuro' END AS categoria
-                FROM marcos m CROSS JOIN periodo WHERE saldo > 0
-            ), distribuicao AS (
-                SELECT projeto_id, SUM(distribuido) AS total FROM marcos GROUP BY projeto_id
-            ), meses AS (
-                SELECT g::date AS mes FROM periodo, LATERAL generate_series(inicio::timestamp, (limite - interval '1 month')::timestamp, interval '1 month') g
-            ), meses_historico AS (
-                SELECT g::date AS mes FROM periodo, LATERAL generate_series((inicio - interval '11 months')::timestamp, inicio::timestamp, interval '1 month') g
-            )
-            SELECT to_char(hoje,'YYYY-MM-DD') AS hoje,
-                (SELECT COALESCE(jsonb_agg(jsonb_build_object('mes',to_char(mes,'YYYY-MM'),
-                    'recebido',COALESCE((SELECT SUM(valor) FROM recebimentos WHERE recebido_em >= mes AND recebido_em < mes + interval '1 month'),0)::text) ORDER BY mes),'[]'::jsonb) FROM meses_historico) AS historico,
-                COALESCE((SELECT SUM(valor) FROM recebimentos WHERE recebido_em >= inicio AND recebido_em < proximo),0)::text AS "recebidoMes",
-                COALESCE((SELECT SUM(saldo) FROM pendentes WHERE categoria = 'mes'),0)::text AS "aReceberMes",
-                (COALESCE((SELECT SUM(valor) FROM recebimentos WHERE recebido_em >= inicio AND recebido_em < proximo),0) + COALESCE((SELECT SUM(saldo) FROM pendentes WHERE categoria = 'mes'),0))::text AS "totalMes",
-                COALESCE((SELECT SUM(saldo) FROM pendentes WHERE categoria = 'futuro'),0)::text AS futuro,
-                COALESCE((SELECT SUM(saldo) FROM pendentes WHERE categoria = 'atrasado'),0)::text AS atrasado,
-                COALESCE((SELECT SUM(saldo) FROM pendentes WHERE categoria = 'sem_data'),0)::text AS "semData",
-                COALESCE((SELECT SUM(saldo) FROM pendentes),0)::text AS "totalPendente",
-                COALESCE((SELECT SUM(saldo) FROM pendentes WHERE vencimento >= hoje AND vencimento < hoje + 7),0)::text AS "proximos7",
-                COALESCE((SELECT SUM(saldo) FROM pendentes WHERE hoje - vencimento BETWEEN 1 AND 7),0)::text AS "atraso7",
-                COALESCE((SELECT SUM(saldo) FROM pendentes WHERE hoje - vencimento BETWEEN 8 AND 15),0)::text AS "atraso15",
-                COALESCE((SELECT SUM(saldo) FROM pendentes WHERE hoje - vencimento BETWEEN 16 AND 30),0)::text AS "atraso30",
-                COALESCE((SELECT SUM(saldo) FROM pendentes WHERE hoje - vencimento > 30),0)::text AS "atrasoMaior30",
-                COALESCE((SELECT SUM(saldo) FROM pendentes WHERE vencimento >= limite),0)::text AS "aposPrevisao",
-                COALESCE((SELECT SUM(GREATEST(p.valor_acordado - COALESCE(d.total,0),0)) FROM projetos p LEFT JOIN distribuicao d ON d.projeto_id = p.id
-                    WHERE p.status IN ('planejado','em_andamento','concluido') AND p.arquivada_em IS NULL AND p.valor_acordado IS NOT NULL),0)::text AS "naoDistribuido",
-                COALESCE((SELECT SUM(GREATEST(COALESCE(d.total,0) - p.valor_acordado,0)) FROM projetos p LEFT JOIN distribuicao d ON d.projeto_id = p.id
-                    WHERE p.status <> 'cancelado' AND p.arquivada_em IS NULL AND p.valor_acordado IS NOT NULL),0)::text AS excedente,
-                (SELECT COUNT(*)::int FROM pendentes) AS "quantidadePendentes",
-                (SELECT COUNT(*)::int FROM recebimentos WHERE recebido_em >= inicio AND recebido_em < proximo) AS "quantidadeRecebimentos",
-                (SELECT COALESCE(jsonb_agg(jsonb_build_object('mes',to_char(mes,'YYYY-MM'),
-                    'recebido',COALESCE((SELECT SUM(valor) FROM recebimentos WHERE recebido_em >= mes AND recebido_em < mes + interval '1 month'),0)::text,
-                    'previsto',COALESCE((SELECT SUM(saldo) FROM pendentes WHERE categoria IN ('mes','futuro') AND vencimento >= mes AND vencimento < mes + interval '1 month'),0)::text) ORDER BY mes),'[]'::jsonb) FROM meses) AS meses,
-                (SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'projetoId',projeto_id,'projeto',projeto,'marco',marco,'cliente',cliente,
-                    'vencimento',to_char(vencimento,'YYYY-MM-DD'),'saldo',saldo::text,'categoria',categoria,'arquivado',arquivado,
-                    'cobrancaIniciada',cobranca_iniciada,'bloqueiaProgresso',bloqueia_progresso) ORDER BY vencimento NULLS LAST,id),'[]'::jsonb)
-                    FROM (SELECT * FROM (SELECT pendentes.*, ROW_NUMBER() OVER (PARTITION BY categoria ORDER BY vencimento NULLS LAST,id) AS ordem FROM pendentes) por_categoria WHERE ordem <= 100) itens) AS pendencias,
-                (SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'projetoId',projeto_id,'projeto',projeto,'marco',marco,'cliente',cliente,
-                    'valor',valor::text,'data',to_char(recebido_em,'YYYY-MM-DD')) ORDER BY recebido_em DESC,id DESC),'[]'::jsonb)
-                    FROM (SELECT * FROM recebimentos WHERE recebido_em >= inicio AND recebido_em < proximo ORDER BY recebido_em DESC,id DESC LIMIT 100) itens) AS recebimentos
-            FROM periodo
-        `);
+        const data = req.query.data;
+        if (data !== undefined && typeof data !== "string") {
+            res.status(400).json({erro:"Data de cotação inválida."}); return;
+        }
+        const cotacao = await consultarPtaxPersistente(data ?? hojeCambio());
+        res.json(cotacao);
+    } catch (erro) {
+        if (erro instanceof ErroCambio) { res.status(erro.status).json({erro:erro.message}); return; }
+        console.error("Erro na consulta cambial", erro);
+        res.status(503).json({erro:"Serviço cambial temporariamente indisponível."});
+    }
+});
+
+app.get("/api/dashboard/financeiro", async (req, res) => {
+    const moeda = moedaConsulta(req.query.moeda);
+    if (moeda === null) {res.status(400).json({erro: "Moeda inválida."});return;}
+    try {
+        const resultado = await pool.query(RESUMO_FINANCEIRO_SQL, [moeda]);
         res.set("Cache-Control", "no-store");
         res.json(resultado.rows[0]);
     } catch (erro) {
@@ -1170,9 +1075,28 @@ app.get("/api/dashboard/financeiro", async (_req, res) => {
     }
 });
 
+// Uma única fotografia de leitura: nenhuma soma SQL entre moedas.
+app.get("/api/dashboard/financeiro/moedas", async (_req, res) => {
+    try {
+        const resultado = await transacaoConversa(async db => {
+            await db.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
+            const brl = (await db.query(RESUMO_FINANCEIRO_SQL, ["BRL"])).rows[0];
+            const usd = (await db.query(RESUMO_FINANCEIRO_SQL, ["USD"])).rows[0];
+            return {brl, usd};
+        });
+        res.set("Cache-Control", "no-store");
+        res.json(resultado);
+    } catch (erro) {
+        console.error("Erro ao carregar resumo multimoeda:", erro);
+        res.status(500).json({erro:"Não foi possível carregar o financeiro"});
+    }
+});
+
 //admin: consultar registros financeiros
 app.get("/api/dashboard/financeiro/detalhes", async (req, res) => {
     try {
+        const moeda = req.query.moeda === "todas" ? "todas" : moedaConsulta(req.query.moeda);
+        if (moeda === null) throw new ErroConversa(400, "Moeda inválida.");
         const {categoria = "todos", mes, cliente, projeto, pagina = "1", inicio, fim, exportar} = req.query;
         if (typeof categoria !== "string" || !["todos", "atrasado", "mes", "futuro", "sem_data", "cobrados", "nao_cobrados", "recebidos", "cancelados", "agenda"].includes(categoria)) throw new ErroConversa(400, "Categoria inválida");
         if (mes !== undefined && (typeof mes !== "string" || !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(mes))) throw new ErroConversa(400, "Mês inválido");
@@ -1184,78 +1108,7 @@ app.get("/api/dashboard/financeiro/detalhes", async (req, res) => {
         if (de && ate && de > ate) throw new ErroConversa(400, "O início deve ser anterior ou igual ao fim");
         if (exportar !== undefined && exportar !== "true") throw new ErroConversa(400, "Exportação inválida");
         const exportacao = exportar === "true";
-        const resultado = await pool.query(`
-            WITH periodo AS (
-                SELECT hoje, (date_trunc('month', hoje::timestamp) + interval '1 month')::date AS proximo,
-                    COALESCE($2::date, date_trunc('month', hoje::timestamp)::date) AS inicio
-                FROM (SELECT (NOW() AT TIME ZONE 'America/Sao_Paulo')::date AS hoje) d
-            ), base AS (
-                SELECT m.id, m.projeto_id, m.titulo AS marco, p.titulo AS projeto, c.nome AS cliente,
-                    c.id AS cliente_id, m.status, p.status AS projeto_status, p.arquivada_em IS NOT NULL AS arquivado,
-                    m.vencimento, m.valor, m.recebido, m.cobranca_iniciada, m.bloqueia_progresso, m.saldo_dispensado,
-                    CASE WHEN m.saldo_dispensado OR (p.status = 'cancelado' AND NOT m.cobranca_iniciada
-                        AND m.status NOT IN ('concluido','cancelado','aguardando_validacao')) THEN 0
-                        ELSE COALESCE(m.saldo,0) END AS saldo
-                FROM funilador_marcos_resumo m JOIN projetos p ON p.id = m.projeto_id JOIN clientes c ON c.id = p.cliente_id
-                WHERE ($3::uuid IS NULL OR c.id = $3) AND ($4::uuid IS NULL OR p.id = $4)
-            ), marcos AS (
-                SELECT b.*, CASE WHEN vencimento IS NULL THEN 'sem_data' WHEN vencimento < hoje THEN 'atrasado'
-                    WHEN vencimento < proximo THEN 'mes' ELSE 'futuro' END AS categoria
-                FROM base b CROSS JOIN periodo
-            ), registros AS (
-                SELECT m.id, m.id AS marco_id, m.projeto_id, m.cliente_id, m.marco, m.projeto, m.cliente,
-                    m.vencimento AS data, m.saldo AS valor, m.categoria, m.arquivado, m.cobranca_iniciada,
-                    m.bloqueia_progresso, m.status, m.projeto_status, m.saldo_dispensado, NULL::timestamptz AS anulado_em,
-                    m.valor AS valor_marco, m.recebido
-                FROM marcos m CROSS JOIN periodo WHERE $1 <> 'recebidos'
-                    AND ($6::date IS NULL OR m.vencimento >= $6::date)
-                    AND ($7::date IS NULL OR m.vencimento <= $7::date)
-                    AND (
-                    ($1 = 'cancelados' AND (m.status = 'cancelado' OR m.projeto_status = 'cancelado')) OR
-                    (m.saldo > 0 AND ($1 = 'todos' OR $1 = m.categoria OR
-                        ($1 = 'agenda' AND m.vencimento >= hoje AND ($6::date IS NOT NULL OR $7::date IS NOT NULL OR m.vencimento < hoje + 30)) OR
-                        ($1 = 'cobrados' AND m.cobranca_iniciada) OR ($1 = 'nao_cobrados' AND NOT m.cobranca_iniciada))))
-                UNION ALL
-                SELECT pg.id, m.id, m.projeto_id, m.cliente_id, m.marco, m.projeto, m.cliente,
-                    pg.recebido_em, pg.valor, 'recebidos', m.arquivado, m.cobranca_iniciada,
-                    m.bloqueia_progresso, m.status, m.projeto_status, m.saldo_dispensado, pg.anulado_em, m.valor, m.recebido
-                FROM marcos_pagamentos pg JOIN marcos m ON m.id = pg.marco_id CROSS JOIN periodo
-                WHERE $1 = 'recebidos' AND (
-                    ($6::date IS NULL AND $7::date IS NULL AND pg.recebido_em >= inicio AND pg.recebido_em < inicio + interval '1 month') OR
-                    (($6::date IS NOT NULL OR $7::date IS NOT NULL) AND
-                     ($6::date IS NULL OR pg.recebido_em >= $6::date) AND ($7::date IS NULL OR pg.recebido_em <= $7::date)))
-            ), grupos AS (
-                SELECT 'cliente' AS tipo, cliente_id AS id, cliente AS nome, SUM(valor) AS total
-                FROM registros WHERE anulado_em IS NULL AND valor > 0 GROUP BY cliente_id, cliente
-                UNION ALL
-                SELECT 'projeto', projeto_id, projeto || ' · ' || cliente, SUM(valor)
-                FROM registros WHERE anulado_em IS NULL AND valor > 0 GROUP BY projeto_id, projeto, cliente
-            ), grupos_ordenados AS (
-                SELECT *, ROW_NUMBER() OVER (PARTITION BY tipo ORDER BY total DESC, id) AS ordem FROM grupos
-            ), grupos_resumo AS (
-                SELECT tipo, id::text AS id, nome, total, ordem FROM grupos_ordenados WHERE ordem <= 8
-                UNION ALL
-                SELECT tipo, 'outros', 'Outros', SUM(total), 9 FROM grupos_ordenados WHERE ordem > 8 GROUP BY tipo
-            ), itens AS (
-                SELECT * FROM registros ORDER BY CASE WHEN $1 = 'recebidos' THEN data END DESC NULLS LAST,
-                    CASE WHEN $1 <> 'recebidos' THEN data END ASC NULLS LAST, id LIMIT $8 OFFSET $5
-            )
-            SELECT (SELECT COUNT(*)::int FROM registros) AS quantidade,
-                COALESCE((SELECT SUM(valor) FROM registros WHERE anulado_em IS NULL),0)::text AS total,
-                (SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'nome',nome,'valor',total::text) ORDER BY ordem),'[]'::jsonb) FROM grupos_resumo WHERE tipo = 'cliente') AS "porCliente",
-                (SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'nome',nome,'valor',total::text) ORDER BY ordem),'[]'::jsonb) FROM grupos_resumo WHERE tipo = 'projeto') AS "porProjeto",
-                (SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'marcoId',marco_id,'projetoId',projeto_id,'clienteId',cliente_id,
-                    'marco',marco,'projeto',projeto,'cliente',cliente,'data',to_char(data,'YYYY-MM-DD'),'valor',valor::text,
-                    'categoria',categoria,'arquivado',arquivado,'cobrancaIniciada',cobranca_iniciada,'bloqueiaProgresso',bloqueia_progresso,
-                    'status',status,'projetoStatus',projeto_status,'saldoDispensado',saldo_dispensado,'anuladoEm',anulado_em,
-                    'valorMarco',valor_marco::text,'recebido',recebido::text,
-                    'ultimoLembrete',(SELECT MAX(n.criada_em) FROM notificacoes n WHERE n.marco_id = itens.marco_id AND n.titulo = 'Lembrete de pagamento' AND n.publico = 'cliente')) ORDER BY CASE WHEN $1 = 'recebidos' THEN data END DESC NULLS LAST,
-                    CASE WHEN $1 <> 'recebidos' THEN data END ASC NULLS LAST,id),'[]'::jsonb) FROM itens) AS itens,
-                (SELECT COALESCE(jsonb_agg(jsonb_build_object('value',id,'label',nome) ORDER BY nome,id),'[]'::jsonb) FROM clientes) AS clientes,
-                (SELECT COALESCE(jsonb_agg(jsonb_build_object('value',p.id,'label',p.titulo || ' · ' || c.nome,'clienteId',c.id) ORDER BY p.titulo,p.id),'[]'::jsonb)
-                    FROM projetos p JOIN clientes c ON c.id = p.cliente_id) AS projetos,
-                (SELECT to_char(inicio,'YYYY-MM') FROM periodo) AS mes
-        `, [categoria, mes ? `${mes}-01` : null, cliente ?? null, projeto ?? null, exportacao ? 0 : (Number(pagina) - 1) * 25, de, ate, exportacao ? 10001 : 25]);
+        const resultado = await pool.query(DETALHES_FINANCEIROS_SQL, [categoria, mes ? `${mes}-01` : null, cliente ?? null, projeto ?? null, exportacao ? 0 : (Number(pagina) - 1) * 25, de, ate, exportacao ? 10001 : 25, moeda]);
         res.set("Cache-Control", "no-store");
         if (exportacao && resultado.rows[0].quantidade > 10000) throw new ErroConversa(400, "A exportação admite até 10.000 registros. Reduza o período ou refine os filtros");
         res.json(resultado.rows[0]);
@@ -1306,40 +1159,7 @@ app.get("/api/me/dashboard", async (_req, res) => {
 //cliente: pendências dos próprios projetos
 app.get("/api/me/dashboard/pendencias", async (_req, res) => {
     try {
-        const resultado = await pool.query(`
-            WITH periodo AS (SELECT (NOW() AT TIME ZONE 'America/Sao_Paulo')::date AS hoje),
-            proprios AS (SELECT id, titulo, status FROM projetos WHERE cliente_id = $1 AND arquivada_em IS NULL),
-            pendencias AS (
-                SELECT CASE WHEN m.vencimento < hoje THEN 'pagamento_atrasado' ELSE 'pagamento_pendente' END AS categoria,
-                    m.titulo AS titulo, p.titulo AS subtitulo, p.id AS projeto_id, m.id AS marco_id, NULL::uuid AS conversa_id,
-                    m.vencimento AS data, m.saldo::text AS valor,
-                    CASE WHEN m.bloqueia_progresso AND p.status <> 'cancelado' AND m.status <> 'cancelado' THEN 'Aguardando pagamento para prosseguir'
-                        WHEN m.vencimento < hoje THEN 'Pagamento vencido' ELSE 'Pagamento necessário' END AS detalhe
-                FROM funilador_marcos_resumo m JOIN proprios p ON p.id = m.projeto_id CROSS JOIN periodo
-                WHERE m.saldo > 0 AND NOT (p.status = 'cancelado' AND NOT m.cobranca_iniciada
-                    AND m.status NOT IN ('concluido','cancelado','aguardando_validacao'))
-                    AND (m.cobranca_iniciada OR m.bloqueia_progresso OR m.vencimento <= hoje)
-                UNION ALL
-                SELECT 'validacao_pendente', m.titulo, p.titulo, p.id, m.id, NULL,
-                    (m.atualizada_em AT TIME ZONE 'America/Sao_Paulo')::date, NULL, 'Entrega aguardando sua validação'
-                FROM projetos_marcos m JOIN proprios p ON p.id = m.projeto_id
-                WHERE m.status = 'aguardando_validacao' AND p.status <> 'cancelado'
-                UNION ALL
-                SELECT 'proposta_pendente', n.titulo, p.titulo, p.id, NULL, cv.id,
-                    (n.criada_em AT TIME ZONE 'America/Sao_Paulo')::date, NULL, 'Proposta aguardando sua resposta'
-                FROM projetos_propostas n JOIN conversas cv ON cv.id = n.conversa_id JOIN proprios p ON p.id = cv.projeto_id
-                WHERE n.status = 'pendente' AND n.autor_tipo = 'admin' AND cv.cliente_id = $1
-                    AND cv.arquivada_em IS NULL AND p.status IN ('planejado','em_andamento')
-            ), ordenadas AS (
-                SELECT *, COUNT(*) OVER (PARTITION BY categoria)::int AS total,
-                    SUM(valor::numeric) OVER (PARTITION BY categoria)::text AS total_valor,
-                    ROW_NUMBER() OVER (PARTITION BY categoria ORDER BY data NULLS LAST, titulo, projeto_id, marco_id, conversa_id) AS ordem
-                FROM pendencias
-            )
-            SELECT categoria, titulo, subtitulo, projeto_id AS "projetoId", marco_id AS "marcoId", conversa_id AS "conversaId",
-                to_char(data,'YYYY-MM-DD') AS data, valor, detalhe, total, total_valor AS "totalValor"
-            FROM ordenadas WHERE ordem <= 100 ORDER BY categoria, ordem
-        `, [res.locals.cliente.id]);
+        const resultado = await pool.query(PENDENCIAS_CLIENTE_SQL, [res.locals.cliente.id]);
         res.set("Cache-Control", "no-store");
         res.json(resultado.rows);
     } catch (erro) {
@@ -1352,7 +1172,7 @@ app.get("/api/me/dashboard/pendencias", async (_req, res) => {
 app.get("/api/clientes", async (_req, res) => {
     try {
         const resultado = await pool.query(
-            `SELECT c.id, c.usuario_id AS "usuarioId", c.nome, c.email,
+            `SELECT c.id, c.usuario_id AS "usuarioId", c.nome, c.email, c.moeda_preferencial AS "moedaPreferencial",
                 COALESCE(p.ativos, 0)::int AS "projetosAtivos"
             FROM clientes c
             LEFT JOIN (
@@ -1380,6 +1200,7 @@ app.get("/api/clientes/:id", async (req, res) => {
         usuario_id AS "usuarioId",
         nome,
         email,
+        moeda_preferencial AS "moedaPreferencial",
         criado_em AS "criadoEm"
         FROM clientes
         WHERE id = $1`,
@@ -1440,7 +1261,7 @@ app.get("/api/solicitacoes", async (_req, res) => {
             s.descricao,
             s.status,
             s.criada_em AS "criadaEm",
-                s.orcamento_esperado::text AS "orcamentoEsperado",
+                s.moeda, s.orcamento_esperado::text AS "orcamentoEsperado",
                 to_char(s.prazo_esperado, 'YYYY-MM-DD') AS "prazoEsperado",
             (SELECT p.id FROM projetos p WHERE p.solicitacao_id = s.id ORDER BY p.id LIMIT 1) AS "projetoId",
             COALESCE((SELECT json_agg(json_build_object('id', h.id, 'anterior', h.status_anterior, 'status', h.status_novo, 'criadaEm', h.criada_em) ORDER BY h.criada_em, h.id)
@@ -1475,7 +1296,7 @@ app.get("/api/me/solicitacoes", async (_req, res) => {
                 s.descricao,
                 s.status,
                 s.criada_em AS "criadaEm",
-                s.orcamento_esperado::text AS "orcamentoEsperado",
+                s.moeda, s.orcamento_esperado::text AS "orcamentoEsperado",
                 to_char(s.prazo_esperado, 'YYYY-MM-DD') AS "prazoEsperado",
                 (SELECT p.id FROM projetos p WHERE p.solicitacao_id = s.id AND p.cliente_id = s.cliente_id AND p.arquivada_em IS NULL ORDER BY p.id LIMIT 1) AS "projetoId",
                 COALESCE((SELECT json_agg(json_build_object('id', h.id, 'anterior', h.status_anterior, 'status', h.status_novo, 'criadaEm', h.criada_em) ORDER BY h.criada_em, h.id)
@@ -1510,6 +1331,7 @@ app.get("/api/projetos", async (req, res) => {
             p.titulo,
             p.descricao,
             p.status,
+            p.moeda,
             p.criada_em AS "criadaEm",
             p.atualizada_em AS "atualizadaEm"
             FROM projetos AS p
@@ -1545,7 +1367,7 @@ app.get("/api/projetos/:id", async (req, res) => {
             p.criada_em AS "criadaEm",
             p.atualizada_em AS "atualizadaEm",
             p.arquivada_em AS "arquivadaEm",
-            p.valor_acordado::text AS "valorAcordado",
+            p.moeda, p.moeda_bloqueada AS "moedaBloqueada", p.valor_acordado::text AS "valorAcordado",
             to_char(p.prazo_acordado, 'YYYY-MM-DD') AS "prazoAcordado",
             p.tecnologias,
             p.progresso AS "progressoManual",
@@ -1572,6 +1394,51 @@ app.get("/api/projetos/:id", async (req, res) => {
     }
 });
 
+// Referências cambiais administrativas, append-only. Não alteram valores contratados.
+const camposReferencia = `id, anterior_id AS "anteriorId", fonte, par, taxa::text AS taxa,
+    data_solicitada::text AS "dataSolicitada", data_cotacao::text AS "dataCotacao", motivo,
+    publicado_em AS "publicadoEm", consultada_em AS "consultadaEm", registrado_em AS "registradoEm", contingencia`;
+app.get("/api/projetos/:id/referencias-cambiais", async (req,res) => {
+    const id = req.params.id;
+    if (!uuidValido(id)) {res.status(400).json({erro:"Projeto inválido."});return;}
+    try {
+        const projeto = (await pool.query(`SELECT p.moeda, c.moeda_preferencial AS "moedaPreferencial" FROM public.projetos p JOIN public.clientes c ON c.id=p.cliente_id WHERE p.id=$1`,[id])).rows[0];
+        if (!projeto) {res.status(404).json({erro:"Projeto não encontrado."});return;}
+        const r=await pool.query(`SELECT ${camposReferencia} FROM public.projetos_cambio_referencias WHERE projeto_id=$1 ORDER BY NOT EXISTS (SELECT 1 FROM public.projetos_cambio_referencias s WHERE s.anterior_id=projetos_cambio_referencias.id) DESC, registrado_em DESC,id DESC LIMIT 100`,[id]);
+        res.json({...projeto,historico:r.rows});
+    } catch(e) {console.error("Consulta de referências cambiais",e);res.status(500).json({erro:"Não foi possível consultar as referências cambiais."});}
+});
+app.post("/api/projetos/:id/referencias-cambiais", async (req,res) => {
+    const id = req.params.id;
+    if (!uuidValido(id) || !req.is("application/json")) {res.status(400).json({erro:"Dados da referência inválidos."});return;}
+    const {fonte,data,motivo,anteriorId,taxa,previaTaxa,previaData} = req.body ?? {};
+    if (!dataReferenciaValida(data) || !motivoValido(motivo) || (anteriorId !== null && !uuidValido(anteriorId)) || (fonte !== "MANUAL" && fonte !== "BCB_PTAX_COMPRA")) {res.status(400).json({erro:"Dados da referência inválidos."});return;}
+    try {
+        limitarAcesso(`referencia-cambial:${res.locals.usuarioId}`,60);
+        let valor: string | null = null, dia = data, publicado: string|null=null, consultada: string|null=null, contingencia=false;
+        if (fonte === "MANUAL") valor=normalizarTaxa(taxa);
+        else {
+            const cotacao=await consultarPtaxPersistente(data);
+            contingencia=cotacao.cacheDesatualizado;
+            if (previaTaxa !== cotacao.compra || previaData !== cotacao.dataCotacao) throw new ErroConversa(409,"A cotação mudou. Atualize antes de salvar.");
+            valor=cotacao.compra;dia=cotacao.dataCotacao;publicado=cotacao.horarioPublicado;consultada=cotacao.consultadaEm;
+        }
+        if (valor === null) throw new ErroConversa(400,"Taxa cambial inválida.");
+        const linha=await transacaoConversa(async db=>{
+            const p=(await db.query(`SELECT arquivada_em FROM public.projetos WHERE id=$1 FOR UPDATE`,[id])).rows[0];
+            if (!p) throw new ErroConversa(404,"Projeto não encontrado.");
+            if (p.arquivada_em) throw new ErroConversa(409,"Projeto arquivado.");
+            const atual=(await db.query(`SELECT r.id FROM public.projetos_cambio_referencias r WHERE r.projeto_id=$1 AND NOT EXISTS (SELECT 1 FROM public.projetos_cambio_referencias s WHERE s.anterior_id=r.id)`,[id])).rows[0]?.id ?? null;
+            if (atual !== anteriorId) throw new ErroConversa(409,"A referência mudou. Atualize antes de salvar.");
+            return (await db.query(`INSERT INTO public.projetos_cambio_referencias (projeto_id,anterior_id,fonte,taxa,data_solicitada,data_cotacao,publicado_em,consultada_em,motivo,registrado_por,contingencia) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING ${camposReferencia}`,[id,atual,fonte,valor,data,dia,publicado,consultada,motivo.trim(),res.locals.usuarioId,contingencia])).rows[0];
+        });
+        res.status(201).json(linha);
+    } catch(e) {
+        if (e instanceof ErroCambio || e instanceof ErroConversa) {res.status(e.status).json({erro:e.message});return;}
+        console.error("Registro de referência cambial",e);res.status(500).json({erro:"Não foi possível registrar a referência cambial."});
+    }
+});
+
 //cliente: carregar projetos
 app.get("/api/me/projetos", async (_req, res) => {
     const clienteId = res.locals.cliente.id;
@@ -1586,7 +1453,7 @@ app.get("/api/me/projetos", async (_req, res) => {
             status,
             criada_em AS "criadaEm",
             atualizada_em AS "atualizadaEm",
-            valor_acordado::text AS "valorAcordado",
+            moeda, moeda_bloqueada AS "moedaBloqueada", valor_acordado::text AS "valorAcordado",
             to_char(prazo_acordado, 'YYYY-MM-DD') AS "prazoAcordado",
             tecnologias,
             modo_progresso AS "modoProgresso",
@@ -1868,6 +1735,11 @@ app.get("/api/clientes/:id/acesso", async (req, res) => {
 app.post("/api/clientes", async (req, res) => {
     const nome = req.body?.nome;
     const email = req.body?.email;
+    const moedaPreferencial = req.body?.moedaPreferencial === undefined ? "BRL" : req.body.moedaPreferencial;
+    if (moedaPreferencial !== "BRL" && moedaPreferencial !== "USD") {
+        res.status(400).json({ erro: "Moeda preferencial inválida." });
+        return;
+    }
 
     if (typeof nome !== "string" || nome.trim().length === 0) {
         res.status(400).json({ erro: "Nome é obrigatório" });
@@ -1884,10 +1756,10 @@ app.post("/api/clientes", async (req, res) => {
 
     try {
         const resultado = await pool.query(
-            `INSERT INTO clientes (nome,email)
-            VALUES ($1, $2)
-            RETURNING id, usuario_id AS "usuarioId", nome, email`,
-            [nome.trim(), emailTratado],
+            `INSERT INTO clientes (nome,email,moeda_preferencial)
+            VALUES ($1, $2, $3)
+            RETURNING id, usuario_id AS "usuarioId", nome, email, moeda_preferencial AS "moedaPreferencial"`,
+            [nome.trim(), emailTratado, moedaPreferencial],
         );
 
         res.status(201).json(resultado.rows[0]);
@@ -1899,6 +1771,7 @@ app.post("/api/clientes", async (req, res) => {
 
 //admin: criar solicitação
 app.post("/api/solicitacoes", async (req, res) => {
+    if (req.body?.moeda !== undefined && !moedaValida(req.body.moeda)) {res.status(400).json({erro:"Moeda inválida."});return;}
     const clienteId = req.body?.clienteId;
     const titulo = req.body?.titulo;
     const descricao = req.body?.descricao;
@@ -1921,8 +1794,8 @@ app.post("/api/solicitacoes", async (req, res) => {
         const orcamento = valorComercial(req.body?.orcamentoEsperado);
         const prazo = prazoComercial(req.body?.prazoEsperado);
         const resultado = await pool.query(
-            `INSERT INTO solicitacoes (cliente_id, titulo, descricao, orcamento_esperado, prazo_esperado)
-            VALUES ($1, $2, $3, $4, $5) 
+            `INSERT INTO solicitacoes (cliente_id, titulo, descricao, orcamento_esperado, prazo_esperado, moeda)
+            VALUES ($1, $2, $3, $4, $5, COALESCE($6, (SELECT moeda_preferencial FROM clientes WHERE id=$1))) 
             RETURNING 
             id,
             cliente_id AS "clienteId",
@@ -1930,9 +1803,9 @@ app.post("/api/solicitacoes", async (req, res) => {
             descricao,
             status,
             criada_em AS "criadaEm",
-            orcamento_esperado::text AS "orcamentoEsperado",
+            moeda, orcamento_esperado::text AS "orcamentoEsperado",
             to_char(prazo_esperado, 'YYYY-MM-DD') AS "prazoEsperado"`,
-            [clienteId, titulo.trim(), descricao.trim(), orcamento, prazo],
+            [clienteId, titulo.trim(), descricao.trim(), orcamento, prazo, req.body?.moeda ?? null],
         );
         res.status(201).json(resultado.rows[0]);
     } catch (erro) {
@@ -1948,6 +1821,7 @@ app.post("/api/solicitacoes", async (req, res) => {
 
 //cliente: criar solicitação
 app.post("/api/me/solicitacoes", async (req, res) => {
+    if (req.body?.moeda !== undefined && !moedaValida(req.body.moeda)) {res.status(400).json({erro:"Moeda inválida."});return;}
     const clienteId = res.locals.cliente.id;
     const { titulo, descricao } = req.body ?? {};
 
@@ -1977,24 +1851,11 @@ app.post("/api/me/solicitacoes", async (req, res) => {
         const orcamento = valorComercial(req.body?.orcamentoEsperado);
         const prazo = prazoComercial(req.body?.prazoEsperado);
         const resultado = await pool.query(
-            `
-            WITH criada AS (
-                INSERT INTO solicitacoes (cliente_id, titulo, descricao, status, orcamento_esperado, prazo_esperado)
-                VALUES ($1, $2, $3, 'pendente', $4, $5)
-                RETURNING id, cliente_id, titulo, descricao, status, criada_em, orcamento_esperado, prazo_esperado
-            ), notificada AS (
-                INSERT INTO notificacoes (publico, cliente_id, tipo, referencia_id, titulo, resumo)
-                SELECT 'admin', s.cliente_id, 'solicitacao', s.id, 'Nova solicitação',
-                    left(c.nome || ' · ' || s.titulo, 180)
-                FROM criada s JOIN clientes c ON c.id = s.cliente_id
-            )
-            SELECT id, titulo, descricao, status, criada_em AS "criadaEm",
-                orcamento_esperado::text AS "orcamentoEsperado",
-                to_char(prazo_esperado, 'YYYY-MM-DD') AS "prazoEsperado" FROM criada
-        `,
-            [clienteId, titulo.trim(), descricao.trim(), orcamento, prazo],
+            SOLICITACAO_CLIENTE_SQL,
+            [clienteId, titulo.trim(), descricao.trim(), orcamento, prazo, req.body?.moeda ?? null],
         );
 
+        if(!resultado.rows.length){res.status(409).json({erro:"Confirme a moeda do perfil ou reabra a solicitação se ela mudou."});return;}
         res.status(201).json(resultado.rows[0]);
     } catch (erro) {
         if (erro instanceof ErroConversa) {
@@ -2006,8 +1867,33 @@ app.post("/api/me/solicitacoes", async (req, res) => {
     }
 });
 
+// Referência administrativa inicial, nunca cotação efetiva/fiscal.
+async function referenciaInicial(manual: unknown) {
+    const data = hojeCambio();
+    if (manual !== undefined && manual !== null && manual !== "") {
+        const taxa = normalizarTaxa(manual);
+        if (!taxa) throw new ErroConversa(400,"Taxa cambial inválida.");
+        return {fonte:"MANUAL",taxa,data,dia:data,publicado:null,consultada:null,contingencia:false};
+    }
+    const c = await consultarPtaxPersistente(data).catch(e=>{console.warn("Referência inicial indisponível",e);return null;});
+    if(!c)return null;
+    return {fonte:"BCB_PTAX_COMPRA",taxa:c.compra,data,dia:c.dataCotacao,publicado:c.horarioPublicado,consultada:c.consultadaEm,contingencia:c.cacheDesatualizado};
+}
+async function inserirReferenciaInicial(db:PoolClient,id:string,r:NonNullable<Awaited<ReturnType<typeof referenciaInicial>>>,usuario:string) {
+    const anterior=(await db.query(`SELECT id FROM public.projetos_cambio_referencias r WHERE projeto_id=$1 AND NOT EXISTS (SELECT 1 FROM public.projetos_cambio_referencias s WHERE s.anterior_id=r.id)`,[id])).rows[0]?.id ?? null;
+    await db.query(`INSERT INTO public.projetos_cambio_referencias(projeto_id,anterior_id,fonte,taxa,data_solicitada,data_cotacao,publicado_em,consultada_em,motivo,registrado_por,contingencia) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,[id,anterior,r.fonte,r.taxa,r.data,r.dia,r.publicado,r.consultada,"Referência na definição da moeda contratual",usuario,r.contingencia]);
+}
+async function exigirMoedaProjeto(db:PoolClient,id:string,moeda:unknown) {
+    const p=(await db.query(`SELECT moeda FROM public.projetos WHERE id=$1 FOR UPDATE`,[id])).rows[0];
+    if (!p || (moeda ?? "BRL") !== p.moeda) throw new ErroConversa(409,"A moeda do projeto mudou. Atualize a página.");
+    return p.moeda as "BRL"|"USD";
+}
 //admin: criar projeto
 app.post("/api/projetos", async (req, res) => {
+    if (req.body?.moeda !== undefined && !moedaValida(req.body.moeda)) {
+        res.status(400).json({ erro: "Moeda inválida." });
+        return;
+    }
     const clienteId = req.body?.clienteId;
     const titulo = req.body?.titulo;
     const descricao = req.body?.descricao;
@@ -2026,9 +1912,14 @@ app.post("/api/projetos", async (req, res) => {
         return;
     }
     try {
-        const resultado = await pool.query(
-            `INSERT INTO projetos (cliente_id, titulo, descricao)
-            VALUES ($1, $2, $3)
+        const cliente = (await pool.query(`SELECT moeda_preferencial FROM public.clientes WHERE id=$1`, [clienteId])).rows[0];
+        if (!cliente) throw new ErroConversa(404,"Cliente não encontrado.");
+        const moeda = req.body?.moeda ?? cliente.moeda_preferencial;
+        const referencia = moeda === "USD" ? await referenciaInicial(req.body?.taxaManual) : null;
+        const resultado = await transacaoConversa(async db => {
+        const r = await db.query(
+            `INSERT INTO projetos (cliente_id, titulo, descricao, moeda)
+            VALUES ($1, $2, $3, $4)
             RETURNING
             id,
             cliente_id AS "clienteId",
@@ -2038,11 +1929,14 @@ app.post("/api/projetos", async (req, res) => {
             status,
             criada_em AS "criadaEm",
             atualizada_em AS "atualizadaEm"`,
-            [clienteId, titulo.trim(), descricao.trim()],
+            [clienteId, titulo.trim(), descricao.trim(), moeda],
         );
-
-        res.status(201).json(resultado.rows[0]);
+        if (referencia) await inserirReferenciaInicial(db,r.rows[0].id,referencia,res.locals.usuarioId);
+        return r;
+        });
+        res.status(201).json({...resultado.rows[0],moeda});
     } catch (erro) {
+        if (erro instanceof ErroConversa || erro instanceof ErroCambio) {res.status(erro.status).json({erro:erro.message});return;}
         console.error("Deu ruim ao criar o projeto", erro);
         res.status(500).json({ erro: "Não deu pra criar o projeto" });
     }
@@ -2055,6 +1949,7 @@ app.post("/api/projetos/:id/marcos", async (req, res) => {
         const dados = dadosMarco(req.body);
         const resultado = await transacaoConversa(async db => {
             if (await travarProjetoMarco(db, id) === "cancelado") throw new ErroConversa(409, "Projeto cancelado");
+            await exigirMoedaProjeto(db,id,req.body?.moeda);
             await db.query(`
                 INSERT INTO projetos_marcos (projeto_id, titulo, descricao, status, valor, prazo_entrega, vencimento, cobranca_iniciada, bloqueia_progresso, saldo_dispensado)
                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
@@ -2069,14 +1964,20 @@ app.post("/api/projetos/:id/marcos", async (req, res) => {
 app.post("/api/projetos/:id/marcos/:marcoId/pagamentos", async (req, res) => {
     const {id, marcoId} = req.params;
     try {
-        const {pagamentoId, valor, recebidoEm} = req.body ?? {};
+        const {pagamentoId, valor, recebidoEm, moeda, taxaEfetiva} = req.body ?? {};
+        const taxa = taxaEfetiva == null || taxaEfetiva === "" ? null : normalizarTaxa(taxaEfetiva);
+        if (taxaEfetiva != null && taxaEfetiva !== "" && taxa === null) throw new ErroConversa(400,"Taxa cambial inválida.");
         if (!uuidConversa.test(marcoId) || typeof pagamentoId !== "string" || !uuidConversa.test(pagamentoId)) throw new ErroConversa(400, "Pagamento inválido");
         const quantia = valorComercial(valor);
         const data = prazoComercial(recebidoEm);
         if (!quantia || Number(quantia) <= 0 || !data) throw new ErroConversa(400, "Informe valor e data do pagamento");
+        if (data > hojeCambio()) throw new ErroConversa(400, "Data de recebimento não pode ser futura");
+        const referencia = moeda === "USD" ? await consultarPtaxPersistente(data).catch(e=>{console.warn("Referência do recebimento indisponível",e);return null;}) : null;
         const resultado = await transacaoConversa(async db => {
             const statusProjeto = await travarProjetoMarco(db, id);
-            const existente = await db.query(`SELECT marco_id, anulado_em, valor = $2::numeric AND recebido_em = $3::date AS igual FROM marcos_pagamentos WHERE id = $1`, [pagamentoId, quantia, data]);
+            const moedaProjeto = await exigirMoedaProjeto(db,id,moeda);
+            if (moedaProjeto === "BRL" && taxa !== null) throw new ErroConversa(400,"Taxa cambial inválida.");
+            const existente = await db.query(`SELECT marco_id, anulado_em, valor = $2::numeric AND recebido_em = $3::date AND moeda = $4 AND taxa_efetiva IS NOT DISTINCT FROM $5::numeric AS igual FROM marcos_pagamentos WHERE id = $1`, [pagamentoId, quantia, data, moedaProjeto, taxa]);
             if (existente.rows.length) {
                 if (existente.rows[0].marco_id !== marcoId || !existente.rows[0].igual) throw new ErroConversa(409, "Pagamento já registrado");
                 if (existente.rows[0].anulado_em) throw new ErroConversa(409, "Este recebimento já foi anulado");
@@ -2094,11 +1995,58 @@ app.post("/api/projetos/:id/marcos/:marcoId/pagamentos", async (req, res) => {
             if (!atual.data_valida) throw new ErroConversa(400, "Data de recebimento não pode ser futura");
             if (!atual.suficiente || atual.saldo_dispensado) throw new ErroConversa(409, "O valor excede o saldo pendente");
             if (statusProjeto === "cancelado" && !["concluido", "cancelado", "aguardando_validacao"].includes(atual.status) && !atual.cobranca_iniciada) throw new ErroConversa(409, "Marco de projeto cancelado");
-            await db.query(`INSERT INTO marcos_pagamentos (id, marco_id, valor, recebido_em, usuario_id) VALUES ($1,$2,$3,$4,$5)`, [pagamentoId, marcoId, quantia, data, res.locals.usuarioId]);
+            await db.query(`INSERT INTO marcos_pagamentos (id, marco_id, valor, recebido_em, usuario_id, moeda, taxa_efetiva) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [pagamentoId, marcoId, quantia, data, res.locals.usuarioId, moedaProjeto, taxa]);
+            if (moedaProjeto === "USD" && referencia) await db.query(`INSERT INTO public.recebimentos_cambio(pagamento_id,tipo,taxa,data_cotacao,fonte,contingencia,motivo,registrado_por) VALUES ($1,'REFERENCIA',$2,$3,'BCB_PTAX_COMPRA',$4,'Referência automática na data do recebimento',$5)`,[pagamentoId,referencia.compra,referencia.dataCotacao,referencia.cacheDesatualizado,res.locals.usuarioId]);
             return atualizarProjetoMarco(db, id, res.locals.usuarioId);
         });
         res.status(201).json(resultado);
     } catch (erro) {responderErroMarco(res, erro);}
+});
+
+// Histórico completo de revisões, somente administrativo.
+app.get("/api/dashboard/financeiro/recebimentos/:pagamentoId/cambio", async (req,res)=>{
+    try {
+        const {pagamentoId}=req.params;
+        if(!uuidValido(pagamentoId)) throw new ErroConversa(400,"Pagamento inválido");
+        const original=(await pool.query(`SELECT taxa_efetiva::text AS "taxaOriginal",taxa_efetiva_vigente::text AS "taxaVigente",taxa_referencia::text AS "referenciaVigente",referencia_contingencia AS "referenciaContingencia" FROM public.funilador_pagamentos_cambio WHERE id=$1 AND moeda='USD'`,[pagamentoId])).rows[0];
+        if(!original) throw new ErroConversa(404,"Pagamento inválido");
+        const historico=(await pool.query(`SELECT id,tipo,taxa::text,to_char(data_cotacao,'YYYY-MM-DD') AS "dataCotacao",fonte,contingencia,motivo,registrado_em AS "registradoEm" FROM public.recebimentos_cambio WHERE pagamento_id=$1 ORDER BY registrado_em DESC,id DESC LIMIT 100`,[pagamentoId])).rows;
+        res.set("Cache-Control","no-store");res.json({...original,historico});
+    } catch(e){responderErroMarco(res,e);}
+});
+
+// Administração: acrescentar uma revisão de câmbio sem reescrever o recebimento.
+app.post("/api/dashboard/financeiro/recebimentos/:pagamentoId/cambio", async (req,res)=>{
+    try {
+        const {pagamentoId}=req.params;
+        const {tipo,taxa,motivo,dataConversao}=req.body??{};
+        if(dataConversao && !dataReferenciaValida(dataConversao)) throw new ErroConversa(400,"Data de cotação inválida.");
+        if(!uuidValido(pagamentoId)||!motivoValido(motivo)||!(tipo==="REFERENCIA"||tipo==="EFETIVA"||tipo==="AUTOMATICA")) throw new ErroConversa(400,"Dados da referência inválidos.");
+        limitarAcesso(`recebimento-cambio:${res.locals.usuarioId}`,60);
+        const anterior=(await pool.query(`SELECT to_char(recebido_em,'YYYY-MM-DD') AS dia FROM public.marcos_pagamentos WHERE id=$1 AND moeda='USD' AND anulado_em IS NULL`,[pagamentoId])).rows[0];
+        if(!anterior) throw new ErroConversa(404,"Pagamento inválido");
+        const referencia=tipo==="REFERENCIA"?await consultarPtaxPersistente(anterior.dia):null;
+        const valor=tipo==="EFETIVA"?normalizarTaxa(taxa):referencia?.compra;
+        if(tipo!=="AUTOMATICA"&&!valor) throw new ErroConversa(400,"Taxa cambial inválida.");
+        await transacaoConversa(async db=>{
+            const atual=(await db.query(`SELECT id FROM public.marcos_pagamentos WHERE id=$1 AND moeda='USD' AND anulado_em IS NULL FOR UPDATE`,[pagamentoId])).rows[0];
+            if(!atual) throw new ErroConversa(409,"Pagamento inválido");
+            if(tipo==="AUTOMATICA") {
+                const registrada=(await db.query(`SELECT taxa::text,to_char(data_cotacao,'YYYY-MM-DD') AS data,contingencia FROM public.recebimentos_cambio WHERE pagamento_id=$1 AND tipo='REFERENCIA' ORDER BY registrado_em DESC,id DESC LIMIT 1`,[pagamentoId])).rows[0];
+                if(!registrada) throw new ErroConversa(409,"Consulte a PTAX antes de selecionar a avaliação automática.");
+                const vigente=(await db.query(`SELECT taxa_efetiva_vigente FROM public.funilador_pagamentos_cambio WHERE id=$1`,[pagamentoId])).rows[0];
+                if(vigente?.taxa_efetiva_vigente==null) return;
+                await db.query(`INSERT INTO public.recebimentos_cambio(pagamento_id,tipo,taxa,data_cotacao,fonte,contingencia,motivo,registrado_por) VALUES ($1,'AUTOMATICA',$2,$3,'BCB_PTAX_COMPRA',$4,$5,$6)`,[pagamentoId,registrada.taxa,registrada.data,registrada.contingencia,motivo.trim(),res.locals.usuarioId]);
+                return;
+            }
+            if (referencia) {
+                const ultima = (await db.query(`SELECT taxa=$2::numeric AND data_cotacao=$3::date AND contingencia=$4::boolean AS igual FROM public.recebimentos_cambio WHERE pagamento_id=$1 AND tipo='REFERENCIA' ORDER BY registrado_em DESC,id DESC LIMIT 1`,[pagamentoId,referencia.compra,referencia.dataCotacao,referencia.cacheDesatualizado])).rows[0];
+                if (ultima?.igual) return; // reconsulta idêntica não cria outra entrada
+            }
+            await db.query(`INSERT INTO public.recebimentos_cambio(pagamento_id,tipo,taxa,data_cotacao,fonte,contingencia,motivo,registrado_por) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,[pagamentoId,tipo,valor,referencia?.dataCotacao??(dataConversao||null),referencia?"BCB_PTAX_COMPRA":"MANUAL",referencia?.cacheDesatualizado??false,motivo.trim(),res.locals.usuarioId]);
+        });
+        res.json({ok:true});
+    } catch(e) {if(e instanceof ErroCambio){res.status(e.status).json({erro:e.message});return;}responderErroMarco(res,e);}
 });
 
 //admin: lembrar pagamento do marco
@@ -2112,7 +2060,7 @@ app.post("/api/projetos/:id/marcos/:marcoId/lembretes", async (req, res) => {
             const statusProjeto = await travarProjetoMarco(db, id);
             const dados = await db.query(`SELECT m.titulo, m.status, m.saldo::text AS saldo, m.saldo > 0 AS pendente,
                 m.cobranca_iniciada, m.bloqueia_progresso, m.vencimento <= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date AS vencido,
-                to_char(m.vencimento,'DD/MM/YYYY') AS vencimento, p.cliente_id, p.titulo AS projeto
+                to_char(m.vencimento,'DD/MM/YYYY') AS vencimento, p.cliente_id, p.titulo AS projeto, p.moeda
                 FROM funilador_marcos_resumo m JOIN projetos p ON p.id = m.projeto_id WHERE m.id = $1 AND p.id = $2`, [marcoId,id]);
             const m = dados.rows[0];
             if (!m) throw new ErroConversa(404, "Marco não encontrado");
@@ -2120,7 +2068,7 @@ app.post("/api/projetos/:id/marcos/:marcoId/lembretes", async (req, res) => {
             if (!m.cobranca_iniciada && !m.bloqueia_progresso && !m.vencido) throw new ErroConversa(409, "Inicie a cobrança antes de enviar o lembrete");
             const recente = await db.query(`SELECT 1 FROM notificacoes WHERE marco_id = $1 AND publico = 'cliente' AND titulo = 'Lembrete de pagamento' AND criada_em > NOW() - interval '24 hours' LIMIT 1`, [marcoId]);
             if (recente.rows.length) throw new ErroConversa(409, "Já foi enviado um lembrete nas últimas 24 horas");
-            const valor = Number(m.saldo).toLocaleString("pt-BR", {style:"currency",currency:"BRL"});
+            const valor = Number(m.saldo).toLocaleString("pt-BR", {style:"currency",currency:m.moeda});
             const texto = `Lembrete de pagamento: ${m.titulo} · Saldo: ${valor}${m.vencimento ? ` · Vencimento: ${m.vencimento}` : ""}.`;
             let mensagemId: string | null = null;
             if (conversa.rows.length) {
@@ -2325,8 +2273,8 @@ app.post("/api/convite/:token/aceitar", async (req, res) => {
                 `.execute(trx);
             } else {
                 const novoCliente = await sql<{ id: string }>`
-                    INSERT INTO clientes (nome, email, usuario_id)
-                    VALUES (${nomeUsuario}, ${emailNormalizado}, ${user.id})
+                    INSERT INTO clientes (nome, email, usuario_id, moeda_preferencial)
+                    VALUES (${nomeUsuario}, ${emailNormalizado}, ${user.id}, ${(idioma ?? convite.idioma_inicial) === "en" ? "USD" : "BRL"})
                     RETURNING id
                 `.execute(trx);
 
@@ -2917,15 +2865,17 @@ app.patch("/api/clientes/:id", async (req, res) => {
         }
         const emailTratado = typeof email === "string" ? email.trim() || null : null;
         const dados = await transacaoConversa(async db => {
-            const atual = (await db.query(`SELECT usuario_id FROM clientes WHERE id = $1 FOR UPDATE`, [id])).rows[0];
+            const atual = (await db.query(`SELECT usuario_id, moeda_preferencial FROM clientes WHERE id = $1 FOR UPDATE`, [id])).rows[0];
             if (!atual) throw new ErroConversa(404, "Cliente não encontrado");
+            const moedaPreferencial = req.body?.moedaPreferencial === undefined ? atual.moeda_preferencial : req.body.moedaPreferencial;
+            if (moedaPreferencial !== "BRL" && moedaPreferencial !== "USD") throw new ErroConversa(400, "Moeda preferencial inválida.");
             if (atual.usuario_id) {
                 await db.query(`UPDATE "user" SET name = $2, "updatedAt" = NOW() WHERE id = $1 AND name IS DISTINCT FROM $2`, [atual.usuario_id, nome]);
             }
             const resultado = await db.query(`
-                UPDATE clientes SET nome = $1, email = $2 WHERE id = $3
-                RETURNING id, usuario_id AS "usuarioId", nome, email
-            `, [nome, emailTratado, id]);
+                UPDATE clientes SET nome = $1, email = $2, moeda_preferencial = $4 WHERE id = $3
+                RETURNING id, usuario_id AS "usuarioId", nome, email, moeda_preferencial AS "moedaPreferencial"
+            `, [nome, emailTratado, id, moedaPreferencial]);
             return resultado.rows[0];
         });
         res.json(dados);
@@ -2947,9 +2897,11 @@ app.patch("/api/solicitacoes/:id/status", async (req, res) => {
     }
 
     try {
+        const moedaInicial = status === "aprovada" ? (await pool.query(`SELECT moeda FROM public.solicitacoes WHERE id=$1 AND status='pendente'`,[id])).rows[0]?.moeda : null;
+        const referencia = moedaInicial === "USD" ? await referenciaInicial(undefined) : null;
         const dados = await transacaoConversa(async db => {
             const resultado = await db.query(`
-                SELECT id, cliente_id, titulo, descricao, status
+                SELECT id, cliente_id, titulo, descricao, status, moeda
                 FROM solicitacoes WHERE id = $1 FOR UPDATE
             `, [id]);
             const solicitacao = resultado.rows[0];
@@ -2966,10 +2918,11 @@ app.patch("/api/solicitacoes/:id/status", async (req, res) => {
                 const existente = await db.query(`SELECT id FROM projetos WHERE solicitacao_id = $1 LIMIT 1`, [id]);
                 if (existente.rows.length) throw new ErroConversa(409, "Esta solicitação já possui um projeto");
                 const projeto = await db.query(`
-                    INSERT INTO projetos (cliente_id, solicitacao_id, titulo, descricao)
-                    VALUES ($1, $2, $3, $4) RETURNING id
-                `, [solicitacao.cliente_id, id, solicitacao.titulo, solicitacao.descricao]);
+                    INSERT INTO projetos (cliente_id, solicitacao_id, titulo, descricao, moeda)
+                    VALUES ($1, $2, $3, $4, $5) RETURNING id
+                `, [solicitacao.cliente_id, id, solicitacao.titulo, solicitacao.descricao, solicitacao.moeda]);
                 projetoId = projeto.rows[0].id;
+                if (solicitacao.moeda === "USD" && referencia) await inserirReferenciaInicial(db,projeto.rows[0].id,referencia,res.locals.usuarioId);
             }
 
             //registrar a decisão
@@ -3101,8 +3054,21 @@ app.patch("/api/projetos/:id/comercial", async (req, res) => {
         const dados = dadosComerciaisProjeto(corpo);
         const modo = corpo.modoProgresso ?? "manual";
         if (modo !== "manual" && modo !== "marcos") throw new ErroConversa(400, "Modo de progresso inválido");
-        const resultado = await pool.query(`
+        if (corpo.moeda !== undefined && !moedaValida(corpo.moeda)) throw new ErroConversa(400,"Moeda inválida.");
+        const antes = (await pool.query(`SELECT moeda FROM public.projetos WHERE id=$1`,[id])).rows[0];
+        if (!antes) throw new ErroConversa(404,"Projeto não encontrado.");
+        const moeda = corpo.moeda ?? antes.moeda;
+        const referencia = moeda === "USD" && antes.moeda !== moeda ? await referenciaInicial(corpo.taxaManual) : null;
+        const resultado = await transacaoConversa(async db => {
+        const p=(await db.query(`SELECT moeda, moeda_bloqueada, valor_acordado, solicitacao_id FROM public.projetos WHERE id=$1 AND arquivada_em IS NULL FOR UPDATE`,[id])).rows[0];
+        if (!p) throw new ErroConversa(404,"Projeto não encontrado ou arquivado");
+        if (p.moeda !== antes.moeda || (corpo.moedaOriginal !== undefined && corpo.moedaOriginal !== p.moeda)) throw new ErroConversa(409,"A moeda do projeto mudou. Atualize a página.");
+        if (p.moeda !== moeda) {
+            if (corpo.confirmarMoeda !== true || p.moeda_bloqueada || p.valor_acordado !== null || p.solicitacao_id !== null || (await db.query(`SELECT 1 FROM projetos_marcos WHERE projeto_id=$1 UNION ALL SELECT 1 FROM projetos_propostas pp JOIN conversas c ON c.id=pp.conversa_id WHERE c.projeto_id=$1 LIMIT 1`,[id])).rows.length) throw new ErroConversa(409,"A moeda só pode mudar antes de valores, marcos ou propostas registrados.");
+        }
+        const r=await db.query(`
             UPDATE projetos SET
+                moeda = $9,
                 valor_acordado = $2,
                 prazo_acordado = $3,
                 prioridade = $4,
@@ -3113,12 +3079,15 @@ app.patch("/api/projetos/:id/comercial", async (req, res) => {
                 atualizada_em = NOW()
             WHERE id = $1 AND arquivada_em IS NULL
             RETURNING id, atualizada_em AS "atualizadaEm",
-                valor_acordado::text AS "valorAcordado",
+                moeda, moeda_bloqueada AS "moedaBloqueada", valor_acordado::text AS "valorAcordado",
                 to_char(prazo_acordado, 'YYYY-MM-DD') AS "prazoAcordado",
                 prioridade, progresso AS "progressoManual", modo_progresso AS "modoProgresso",
                 funilador_progresso_projeto(id, modo_progresso, progresso) AS progresso, tecnologias,
                 observacoes_internas AS "observacoesInternas"
-        `, [id, ...dados, modo]);
+        `, [id, ...dados, modo, moeda]);
+        if (referencia) await inserirReferenciaInicial(db,id,referencia,res.locals.usuarioId);
+        return r;
+        });
         if (!resultado.rows.length) throw new ErroConversa(404, "Projeto não encontrado ou arquivado");
         res.json(resultado.rows[0]);
     } catch (erro) {
@@ -3126,6 +3095,7 @@ app.patch("/api/projetos/:id/comercial", async (req, res) => {
             res.status(erro.status).json({erro: erro.message});
             return;
         }
+        if (erro instanceof ErroCambio) {res.status(erro.status).json({erro:erro.message});return;}
         console.error("Erro ao editar dados comerciais:", erro);
         res.status(500).json({erro: "Não foi possível salvar os dados"});
     }
@@ -3228,6 +3198,7 @@ app.patch("/api/projetos/:id/marcos/:marcoId", async (req, res) => {
         const dados = dadosMarco(req.body);
         const resultado = await transacaoConversa(async db => {
             const statusProjeto = await travarProjetoMarco(db, id);
+            await exigirMoedaProjeto(db,id,req.body?.moeda);
             const marco = await db.query(`
                 SELECT status, (recebido = 0 OR ($3::numeric IS NOT NULL AND $3::numeric >= recebido)) AS valor_valido
                 FROM funilador_marcos_resumo WHERE id = $1 AND projeto_id = $2

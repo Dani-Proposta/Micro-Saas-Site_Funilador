@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import { useAparencia, useMovimentoReduzido, useExpressivo } from "../lib/contextoAparencia";
 import { IconeModerno } from "./AcabamentoModerno";
 import { Button, Card, Group, SimpleGrid, Stack, Text } from "@mantine/core";
-import { formatarValor } from "../lib/comercial";
+import { useFormatoResumo } from "../lib/contextoMoedaResumo";
 import classes from "../styles/Financeiro.module.css";
 
 type Dados = {totalPendente:string; atrasado:string; semData:string; proximos7?:string; atraso7?:string; atraso15?:string; atraso30?:string; atrasoMaior30?:string};
@@ -13,6 +13,7 @@ const percentual = (v:number,t:number) => t>0 ? Math.min(100, v/t*100) : 0;
 const formatarPercentual = (v:number) => v.toLocaleString("pt-BR",{maximumFractionDigits:1}) + "%";
 
 export function SaudeRecebiveis({dados,onAgenda,onAtrasados,repeticao=0}:{dados:Dados;onAgenda:()=>void;onAtrasados:()=>void;repeticao?:number}) {
+    const formatarValor = useFormatoResumo();
     const ui = useInterface();
     const {aparencia} = useAparencia();
     const expressivo = useExpressivo();

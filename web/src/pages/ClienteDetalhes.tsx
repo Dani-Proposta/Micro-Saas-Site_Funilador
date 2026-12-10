@@ -1,3 +1,4 @@
+import { SeletorMoedaPreferencial, type Moeda } from "../components/SeletorMoedaPreferencial";
 import { useInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { useExpressivo } from "../lib/contextoAparencia";
@@ -16,7 +17,7 @@ import classes from "../styles/Clientes.module.css";
 
 type ProjetoRelacionado = {id:string; titulo:string; status:string; arquivadaEm:string | null};
 type SolicitacaoRelacionada = {id:string; titulo:string; status:string};
-type ClienteDetalhado = {id:string; nome:string; email:string | null; usuarioId:string | null; criadoEm:string; projetos:ProjetoRelacionado[]; solicitacoes:SolicitacaoRelacionada[]};
+type ClienteDetalhado = {id:string; nome:string; email:string | null; usuarioId:string | null; criadoEm:string; moedaPreferencial:Moeda; projetos:ProjetoRelacionado[]; solicitacoes:SolicitacaoRelacionada[]};
 const abas = ["geral", "projetos", "solicitacoes", "acesso"];
 const coresProjeto: Record<string,string> = {planejado:"violet",em_andamento:"blue",concluido:"teal",cancelado:"gray"};
 const coresSolicitacao: Record<string,string> = {pendente:"yellow",aprovada:"teal",recusada:"red"};
@@ -39,6 +40,7 @@ export function ClienteDetalhes() {
     const [editando,setEditando] = useState(false);
     const [nomeEdicao,setNomeEdicao] = useState("");
     const [emailEdicao,setEmailEdicao] = useState("");
+    const [moedaEdicao,setMoedaEdicao] = useState<Moeda>("BRL");
     const [salvando,setSalvando] = useState(false);
     const [erroEdicao,setErroEdicao] = useState("");
     const [filtroProjeto,setFiltroProjeto] = useState("todos");
@@ -67,7 +69,7 @@ export function ClienteDetalhes() {
     }
     function abrirEdicao() {
         if (!cliente) return;
-        setNomeEdicao(cliente.nome);setEmailEdicao(cliente.email??"");setErroEdicao("");setEditando(true);
+        setNomeEdicao(cliente.nome);setEmailEdicao(cliente.email??"");setMoedaEdicao(cliente.moedaPreferencial??"BRL");setErroEdicao("");setEditando(true);
     }
     async function salvarEdicao() {
         if (!cliente || salvando) return;
@@ -75,10 +77,10 @@ export function ClienteDetalhes() {
         setSalvando(true);setErroEdicao("");
         const clienteId = cliente.id;
         try {
-            const resposta = await apiFetch(`/api/clientes/${clienteId}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({nome:nomeEdicao.trim(),email:emailEdicao.trim()})});
+            const resposta = await apiFetch(`/api/clientes/${clienteId}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({nome:nomeEdicao.trim(),email:emailEdicao.trim(),moedaPreferencial:moedaEdicao})});
             const dados = await resposta.json();
             if (!resposta.ok) throw new Error(dados.erro ?? "Não foi possível salvar as alterações");
-            setCliente(anterior=>anterior?.id===clienteId ? {...anterior,nome:dados.nome,email:dados.email,usuarioId:dados.usuarioId} : anterior);
+            setCliente(anterior=>anterior?.id===clienteId ? {...anterior,nome:dados.nome,email:dados.email,usuarioId:dados.usuarioId,moedaPreferencial:dados.moedaPreferencial} : anterior);
             setEditando(false);
         } catch(e) {setErroEdicao(e instanceof Error ? e.message : "Não foi possível salvar as alterações");}
         finally {setSalvando(false);}
@@ -99,6 +101,7 @@ export function ClienteDetalhes() {
             <form onSubmit={e=>{e.preventDefault();void salvarEdicao();}}><Stack gap="sm">
                 <TextInput label={ui("Nome")} maxLength={150} required value={nomeEdicao} onChange={e=>setNomeEdicao(e.currentTarget.value)}/>
                 <TextInput label={ui("E-mail de contato")} description={cliente.usuarioId ? ui("Não altera o e-mail de acesso à conta.") : undefined} type="email" maxLength={254} value={emailEdicao} onChange={e=>setEmailEdicao(e.currentTarget.value)}/>
+                <SeletorMoedaPreferencial value={moedaEdicao} onChange={setMoedaEdicao} disabled={salvando}/>
                 {erroEdicao && <Alert color="red">{ui(erroEdicao ?? "")}</Alert>}
                 <Group justify="flex-end"><Button variant="default" disabled={salvando} onClick={()=>setEditando(false)}>{ui("Cancelar")}</Button><Button type="submit" loading={salvando}>{ui("Salvar alterações")}</Button></Group>
             </Stack></form>
@@ -114,7 +117,7 @@ export function ClienteDetalhes() {
             </AbasNavegacao>
             <Tabs.Panel value="geral" pt="md"><Stack gap="sm">
                 <div className={classes.indicadores}>{[{label:"Projetos ativos",valor:ativos,aba:"projetos"},{label:"Solicitações pendentes",valor:pendentes,aba:"solicitacoes"},{label:"Projetos arquivados",valor:arquivados,aba:"projetos"}].map((i,index)=><button type="button" className={`${classes.indicador}${expressivo?" ex-cliente-filtro":""}`} key={i.label} onClick={()=>{if(index===0)setFiltroProjeto("ativos");if(index===1)setFiltroSolicitacao("pendente");if(index===2)setFiltroProjeto("arquivados");selecionarAba(i.aba);}}>{expressivo&&<IconeModerno nome={i.aba==="projetos"?"projetos":"solicitacoes"} tamanho={38}/>}<Text size="xs" c="dimmed">{ui(i.label)}</Text><Text size="xl" fw={700} className={classes.numero}>{i.valor}</Text>{expressivo&&<span className="ex-filtro-acao">{ui("Consultar")}{" "}<IconeModerno nome="abrir" tamanho={14}/></span>}</button>)}</div>
-                <Card withBorder padding="md"><Stack gap="sm"><Title order={4}>{ui("Cadastro")}</Title><dl className={classes.dados}><div><dt>{ui("Nome")}</dt><dd>{cliente.nome}</dd></div><div><dt>{ui("E-mail de contato")}</dt><dd>{cliente.email??ui("Não cadastrado")}</dd></div><div><dt>{ui("Cliente desde")}</dt><dd>{new Date(cliente.criadoEm).toLocaleDateString("pt-BR")}</dd></div><div><dt>{ui("Conta de acesso")}</dt><dd>{cliente.usuarioId?ui("Vinculada"):ui("Sem conta")}</dd></div></dl></Stack></Card>
+                <Card withBorder padding="md"><Stack gap="sm"><Title order={4}>{ui("Cadastro")}</Title><dl className={classes.dados}><div><dt>{ui("Nome")}</dt><dd>{cliente.nome}</dd></div><div><dt>{ui("E-mail de contato")}</dt><dd>{cliente.email??ui("Não cadastrado")}</dd></div><div><dt>{ui("Moeda preferencial")}</dt><dd>{cliente.moedaPreferencial ?? "BRL"}</dd></div><div><dt>{ui("Cliente desde")}</dt><dd>{new Date(cliente.criadoEm).toLocaleDateString("pt-BR")}</dd></div><div><dt>{ui("Conta de acesso")}</dt><dd>{cliente.usuarioId?ui("Vinculada"):ui("Sem conta")}</dd></div></dl></Stack></Card>
             </Stack></Tabs.Panel>
             <Tabs.Panel value="projetos" pt="md"><Card withBorder padding="md"><Stack gap="sm"><Group justify="space-between" align="flex-end"><Title order={4}>{ui("Projetos")}</Title><Select label={ui("Filtrar projetos")} size="xs" value={filtroProjeto} onChange={v=>setFiltroProjeto(v??"todos")} allowDeselect={false} data={[{value:"todos",label:ui("Todos")},{value:"ativos",label:ui("Ativos")},...statusProjetos.map(o=>({...o,label:ui(o.label)})),{value:"arquivados",label:ui("Arquivados")}]}/></Group>
                 <Text size="xs" c="dimmed">{projetosVisiveis.length} {ui("de")}{" "}{cliente.projetos.length} {ui("projetos")}</Text>

@@ -11,7 +11,7 @@ import { EstadoLista } from "../components/EstadoLista";
 import { ordenarRegistros, type OrdemRegistros } from "../lib/ordenacaoRegistros";
 import estrutura from "../styles/Estrutura.module.css";
 import { Carregamento } from "../components/Carregamento";
-import { formatarPrazo } from "../lib/comercial";
+import { formatarPrazo, type Moeda } from "../lib/comercial";
 import { SeletorCliente } from "../components/SeletorCliente";
 import { DetalhesSolicitacao } from "../components/DetalhesSolicitacao";
 import { statusSolicitacao } from "../lib/solicitacoes";
@@ -28,6 +28,7 @@ type Cliente = {
   id: string;
   nome: string;
   email: string | null;
+  moedaPreferencial?: Moeda;
 };
 
 export function Solicitacoes(){
@@ -66,11 +67,13 @@ export function Solicitacoes(){
     const [titulo, setTitulo] = useState('');
     const [descricao, setDescricao] = useState('');
     const [orcamentoEsperado, setOrcamentoEsperado] = useState("");
+    const [moedaEscolhida, setMoedaEscolhida] = useState<Moeda | null>(null);
     const [prazoEsperado, setPrazoEsperado] = useState("");
     
 
     const [clientes, setClientes] = useState<Cliente[]>([]);
     const [clienteId, setClienteId] = useState<string | null>(null);
+    const moeda = moedaEscolhida ?? clientes.find(c=>c.id===clienteId)?.moedaPreferencial ?? "BRL";
     const [cadastroClienteAberto, setCadastroClienteAberto] = useState(false);
 
     const [atualizandoId, setAtualizandoId] = useState<string | null>(null);
@@ -159,7 +162,7 @@ export function Solicitacoes(){
                     clienteId,
                     titulo,
                     descricao,
-                    orcamentoEsperado,
+                    orcamentoEsperado, moeda,
                     prazoEsperado,
                 }),
             
@@ -183,7 +186,7 @@ export function Solicitacoes(){
         ]);
         setClienteId(null);
         setTitulo("");
-        setDescricao(""); setOrcamentoEsperado(""); setPrazoEsperado("");
+        setDescricao(""); setOrcamentoEsperado(""); setPrazoEsperado(""); setMoedaEscolhida(null);
         setModalAberto(false);
         toast.mostrar("sucesso", {titulo:"Solicitação criada", mensagem:"A solicitação foi adicionada à lista."});
         setBusca(""); setOrdem("padrao"); setClienteFiltro("todos");
@@ -255,14 +258,14 @@ export function Solicitacoes(){
             {detalhes && <DetalhesSolicitacao key={detalhes.id} solicitacao={detalhes} onClose={() => setDetalhesId(null)} ocupado={atualizandoId !== null} acoes={<>{erroDecisao && <Text size="xs" c="red">{erroDecisao}</Text>}{acoesSolicitacao(detalhes)}</>}/>}
             <Modal 
             opened={modalAberto}
-            onClose={() => {if (cadastroClienteAberto || enviando) return; setModalAberto(false); setClienteId(null); setTitulo("");setDescricao(""); setOrcamentoEsperado(""); setPrazoEsperado("");setErroEnvio(null);}}
+            onClose={() => {if (cadastroClienteAberto || enviando) return; setModalAberto(false); setClienteId(null); setTitulo("");setDescricao(""); setOrcamentoEsperado(""); setPrazoEsperado(""); setMoedaEscolhida(null);setErroEnvio(null);}}
             title= {ui("Nova solicitação")}
             centered
             size={"md"} closeOnEscape={!cadastroClienteAberto && !enviando} closeOnClickOutside={!cadastroClienteAberto && !enviando} withCloseButton={!cadastroClienteAberto && !enviando}>
 
             <form onSubmit={criarSolicitacao}>
                 <Stack gap={"sm"}>
-                    <SeletorCliente clientes={clientes} value={clienteId} onChange={setClienteId} disabled={enviando} onBloqueio={setCadastroClienteAberto} onCriado={cliente => setClientes(anteriores => [...anteriores.filter(c => c.id !== cliente.id), cliente])}/>
+                    <SeletorCliente clientes={clientes} value={clienteId} onChange={id=>{setClienteId(id);setMoedaEscolhida(null);setOrcamentoEsperado("");}} disabled={enviando} onBloqueio={setCadastroClienteAberto} onCriado={cliente => setClientes(anteriores => [...anteriores.filter(c => c.id !== cliente.id), cliente])}/>
 
                     <TextInput label={ui("Título")}
                     placeholder = {ui("Ex.: Desenvolvimento de site")}
@@ -276,8 +279,9 @@ export function Solicitacoes(){
                     value={descricao}
                     onChange={(event) => setDescricao(event.currentTarget.value)}></Textarea>
 
+                    <Select label={ui("Moeda do orçamento")} data={["BRL","USD"]} value={moeda} allowDeselect={false} disabled={enviando} onChange={v=>{if(v==="BRL"||v==="USD"){setMoedaEscolhida(v);setOrcamentoEsperado("");}}}/>
                     <div className="funilador-campos-alinhados">
-                    <TextInput label={ui("Orçamento esperado")} aria-label={ui("Orçamento esperado (R$)")} leftSection={<span className="funilador-moeda" aria-hidden="true">R$</span>} leftSectionWidth={36} leftSectionPointerEvents="none" placeholder={ui("Ex.: 1500,00")} inputMode="decimal" value={orcamentoEsperado} onChange={evento => setOrcamentoEsperado(evento.currentTarget.value)} maxLength={13} disabled={enviando}/>
+                    <TextInput label={`${ui("Orçamento esperado")} (${moeda??"—"})`} aria-label={`${ui("Orçamento esperado")} (${moeda??"—"})`} leftSection={<span className="funilador-moeda" aria-hidden="true">{moeda==="USD"?"US$":moeda==="BRL"?"R$":"—"}</span>} leftSectionWidth={44} leftSectionPointerEvents="none" placeholder={ui("Ex.: 1500,00")} inputMode="decimal" value={orcamentoEsperado} onChange={evento => setOrcamentoEsperado(evento.currentTarget.value)} maxLength={13} disabled={enviando}/>
                     <CampoData label={ui("Prazo esperado")} value={prazoEsperado} onChange={valor => setPrazoEsperado(valor)} disabled={enviando}/>
                     </div>
 
@@ -300,7 +304,7 @@ export function Solicitacoes(){
                         <Badge variant="light" color={statusSolicitacao[solicitacao.status].color}>{ui(statusSolicitacao[solicitacao.status].label)}</Badge>
                     </div>
                     <Text size="sm" c="dimmed" lineClamp={2} className={`${classes.quebra} funilador-registro-descricao`}>{solicitacao.descricao}</Text>
-                    <div className={classes.dados}><div><Text size="xs" c="dimmed">{ui("Orçamento esperado")}</Text><Text size="sm" fw={500}>{<NumeroModerno valor={solicitacao.orcamentoEsperado} moeda/>}</Text></div><div><Text size="xs" c="dimmed">{ui("Prazo esperado")}</Text><Text size="sm" fw={500}>{formatarPrazo(solicitacao.prazoEsperado)}</Text></div></div>
+                    <div className={classes.dados}><div><Text size="xs" c="dimmed">{ui("Orçamento esperado")}</Text><Text size="sm" fw={500}>{<NumeroModerno valor={solicitacao.orcamentoEsperado} moeda codigoMoeda={solicitacao.moeda??"BRL"}/>}</Text></div><div><Text size="xs" c="dimmed">{ui("Prazo esperado")}</Text><Text size="sm" fw={500}>{formatarPrazo(solicitacao.prazoEsperado)}</Text></div></div>
                     <Text size="xs" c="dimmed"><IconeModerno nome="calendario" tamanho={14}/>{ui("Enviada em")}{" "}{new Date(solicitacao.criadaEm).toLocaleDateString("pt-BR")}</Text>
                     <div className={classes.cardAcoes}><Button className="funilador-abrir-cartao funilador-acao-compacta" aria-label={ui("Ver detalhes")} size="xs" variant="subtle" onClick={()=>{setErroDecisao(null);setDetalhesId(solicitacao.id);}}><span>{ui("Ver detalhes")}</span> <IconeModerno nome="abrir" tamanho={15}/></Button>{acoesSolicitacao(solicitacao)}</div>
                 </CartaoRegistro>)}

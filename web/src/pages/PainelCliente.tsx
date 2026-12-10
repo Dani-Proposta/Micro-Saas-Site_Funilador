@@ -1,3 +1,4 @@
+import { EscolhaMoedaInicial } from "../components/EscolhaMoedaInicial";
 import { traduzirErroPainel } from "../i18n/errosPainel";
 import { useTranslation } from "react-i18next";
 import { AssinaturaAteliezinho } from "../components/AssinaturaAteliezinho";
@@ -145,6 +146,7 @@ function PortalCliente() {
       <AppShell.Main ref={mainRef} className={classes.main}>
                 <Stack gap="md">
 
+                    {cliente && <EscolhaMoedaInicial key={cliente.id} clienteId={cliente.id}/>}
                     {erroSaida && <Alert color="red">{traduzirErroPainel(erroSaida, t)}</Alert>}
                     {carregando && <Carregamento tipo="detalhes" texto={t("loadingYourAccount")} quantidade={2}/>}
                     {erro && <Alert color="red">{traduzirErroPainel(erro, t)}</Alert>}

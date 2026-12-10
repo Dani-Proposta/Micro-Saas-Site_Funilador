@@ -1,3 +1,4 @@
+import { rolarSeRotaAtual } from "../lib/rolarTopo";
 import { useTranslation } from "react-i18next";
 import { motion } from "motion/react";
 import { IconDots } from "@tabler/icons-react";
@@ -78,13 +79,14 @@ type PropsNavegacao = {lado: "admin" | "cliente"; naoLidas: number | null; fecha
 
 function NavegacaoMantine({itens, lado, naoLidas, fechar, aberto}: PropsNavegacao & {itens: ItemNavegacao[]}) {
     const {t} = useTranslation("shell");
+    const reduzir = useMovimentoReduzido();
     const ref = useRef<HTMLElement>(null);
     useTrilho(ref, 'a[aria-current="page"]');
     return <nav ref={ref} className={classes.trilho} aria-label={lado === "admin" ? t("workspace") : t("clientNavigation")} data-mobile-aberto={aberto}>
         {itens.map((item, i) => <NavLink key={item.rota} className={`${estrutura.navLink} ${classes.link}`} label={t(item.texto)}
             leftSection={<IconePainel nome={item.icone}/>} rightSection={item.mensagens && !!naoLidas ? <Badge color="red" size="sm" aria-label={t("unread", {count: naoLidas})}>{naoLidas}</Badge> : undefined}
             style={{"--ordem-nav":i} as CSSProperties}
-            onClick={fechar} renderRoot={props => <RouterNavLink to={item.rota} end={item.exato} {...props}/>}/>) }
+            onClick={e=>{rolarSeRotaAtual(e,item.rota,reduzir);fechar();}} renderRoot={props => <RouterNavLink to={item.rota} end={item.exato} {...props}/>}/>) }
     </nav>;
 }
 
@@ -105,7 +107,7 @@ export function NavegacaoMobile({lado, naoLidas, fechar, aberto, abrir}: PropsNa
     if (!moderno || desktop) return null;
     return <>
         <nav className="funilador-dock-mobile" aria-label={t("shortcuts")}>
-            {principais.map(item=><RouterNavLink key={item.rota} to={item.rota} end={item.exato} onClick={fechar} className="funilador-dock-item">
+            {principais.map(item=><RouterNavLink key={item.rota} to={item.rota} end={item.exato} onClick={e=>{rolarSeRotaAtual(e,item.rota,reduzir);fechar();}} className="funilador-dock-item">
                 {ativo === item && <motion.span className="funilador-dock-indicador" layoutId={`dock-${lado}`} transition={reduzir ? {duration:0} : {type:"spring",stiffness:360,damping:32}} aria-hidden="true"/>}
                 <motion.span className="funilador-dock-icone" whileTap={reduzir ? undefined : {scale:.83}}><IconePainel nome={item.icone} tamanho={23}/>{badge(item)}</motion.span><span>{rotulo(item)}</span>
             </RouterNavLink>)}
@@ -113,7 +115,7 @@ export function NavegacaoMobile({lado, naoLidas, fechar, aberto, abrir}: PropsNa
         </nav>
         {lado === "admin" && <SheetMobile aberto={aberto} fechar={fechar} titulo={t("navigation")} descricao={t("workspace")}>
             <nav className={classes.mobileGrid} aria-label={t("allAreas")}>
-                {itens.map(item=><RouterNavLink key={item.rota} to={item.rota} end={item.exato} onClick={fechar} className={classes.mobileTile}>
+                {itens.map(item=><RouterNavLink key={item.rota} to={item.rota} end={item.exato} onClick={e=>{rolarSeRotaAtual(e,item.rota,reduzir);fechar();}} className={classes.mobileTile}>
                     <span className={classes.mobileTileIcon}><IconePainel nome={item.icone} tamanho={24}/></span><span className={classes.mobileTileLabel}>{t(item.texto)}</span>{badge(item)}<span className={classes.mobileTileMark} aria-hidden="true"/>
                 </RouterNavLink>)}
             </nav>
@@ -142,7 +144,7 @@ export function NavegacaoPainel({lado, naoLidas, fechar, aberto}: PropsNavegacao
             reducedMotion={reduzir}
             renderItem={(index, _label, content) => {
                 const item = itens[index];
-                return <RouterNavLink className={classes.lineLink} to={item.rota} end={item.exato} onClick={fechar}>
+                return <RouterNavLink className={classes.lineLink} to={item.rota} end={item.exato} onClick={e=>{rolarSeRotaAtual(e,item.rota,reduzir);fechar();}}>
                     <span className={classes.lineIcon} aria-hidden="true"><IconePainel nome={item.icone}/></span>
                     {content}
                     {item.mensagens && !!naoLidas && <Badge color="red" size="sm" className={classes.lineBadge} aria-label={t("unread", {count: naoLidas})}>{naoLidas > 99 ? "99+" : naoLidas}</Badge>}

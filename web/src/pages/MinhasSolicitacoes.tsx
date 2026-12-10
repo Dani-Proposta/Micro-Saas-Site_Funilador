@@ -11,7 +11,7 @@ import { EstadoLista } from "../components/EstadoLista";
 import { ordenarRegistros, type OrdemRegistros } from "../lib/ordenacaoRegistros";
 import estrutura from "../styles/Estrutura.module.css";
 import { Carregamento } from "../components/Carregamento";
-import { formatarPrazo } from "../lib/comercial";
+import { formatarPrazo, type Moeda } from "../lib/comercial";
 import { DetalhesSolicitacao } from "../components/DetalhesSolicitacao";
 import { statusSolicitacao } from "../lib/solicitacoes";
 import type { SolicitacaoDetalhada } from "../lib/solicitacoes";
@@ -55,6 +55,20 @@ export function MinhasSolicitacoes() {
     const [titulo, setTitulo] = useState("");
     const [descricao, setDescricao] = useState("");
     const [orcamentoEsperado, setOrcamentoEsperado] = useState("");
+    const [moedaPreferencial, setMoedaPreferencial] = useState<Moeda | null>(null);
+    const moeda = moedaPreferencial;
+    useEffect(()=>{
+        if(!modalAberto)return;
+        const controller=new AbortController();
+        setMoedaPreferencial(null);
+        void apiFetch("/api/me/moeda-preferencial",{signal:controller.signal}).then(async r=>{
+            if(!r.ok)throw new Error();
+            const d=await r.json();
+            if(!d.confirmada)throw new Error();
+            if(!controller.signal.aborted && (d.moedaPreferencial==="BRL"||d.moedaPreferencial==="USD"))setMoedaPreferencial(d.moedaPreferencial);
+        }).catch(()=>{if(!controller.signal.aborted)setErroEnvio("Confirme a moeda do perfil ou reabra a solicitação se ela mudou.");});
+        return ()=>controller.abort();
+    },[modalAberto]);
     const [prazoEsperado, setPrazoEsperado] = useState("");
 
     const [enviando, setEnviando] = useState(false);
@@ -93,7 +107,7 @@ export function MinhasSolicitacoes() {
     }
 
     async function criarSolicitacao() {
-        if (enviando) return;
+        if (enviando || !moeda) return;
 
         if (!titulo.trim() || !descricao.trim()) {
             setErroEnvio("Preencha o título e a descrição.");
@@ -107,7 +121,7 @@ export function MinhasSolicitacoes() {
             const resposta = await apiFetch("/api/me/solicitacoes", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({titulo, descricao, orcamentoEsperado, prazoEsperado}),
+                body: JSON.stringify({titulo, descricao, orcamentoEsperado, prazoEsperado, moeda}),
             });
 
             const dados = await resposta.json();
@@ -136,7 +150,7 @@ export function MinhasSolicitacoes() {
     return (
         <Stack gap="md" className={classes.pagina}>
 
-            <CabecalhoModerno titulo={ui("Minhas solicitações")} descricao={ui("Acompanhe os pedidos enviados.")} secao={ui("Área de trabalho")} icone="solicitacoes" classeTitulo={estrutura.heading} acoes={<Button size="xs" disabled={carregando || !!erro} onClick={() => setModalAberto(true)}>{ui("+ Nova solicitação")}</Button>} original={<Group justify="space-between"><Title order={1} className={estrutura.heading}>{ui("Minhas solicitações")}</Title><Button size="xs" disabled={carregando || !!erro} onClick={() => setModalAberto(true)}>{ui("+ Nova solicitação")}</Button></Group>}/>
+            <CabecalhoModerno titulo={ui("Minhas solicitações")} descricao={ui("Acompanhe os pedidos enviados.")} secao={ui("Área de trabalho")} icone="solicitacoes" classeTitulo={estrutura.heading} acoes={<Button size="xs" disabled={carregando || !!erro} onClick={() => {setMoedaPreferencial(null);setModalAberto(true);}}>{ui("+ Nova solicitação")}</Button>} original={<Group justify="space-between"><Title order={1} className={estrutura.heading}>{ui("Minhas solicitações")}</Title><Button size="xs" disabled={carregando || !!erro} onClick={() => {setMoedaPreferencial(null);setModalAberto(true);}}>{ui("+ Nova solicitação")}</Button></Group>}/>
 
             <Text size="sm" c="dimmed">{ui("Envie novas solicitações e acompanhe suas respostas.")}</Text>
 
@@ -146,14 +160,15 @@ export function MinhasSolicitacoes() {
                     <TextInput label={ui("Título")} placeholder={ui("Sobre o que é sua solicitação?")} value={titulo} onChange={(evento) => setTitulo(evento.currentTarget.value)} maxLength={150} disabled={enviando} required/>
                     <Textarea label={ui("Descrição")} placeholder={ui("Descreva o que você precisa...")} value={descricao} onChange={(evento) => setDescricao(evento.currentTarget.value)} minRows={5} maxLength={5000} disabled={enviando} required/>
 
+                    <Text size="sm" c="dimmed">{ui("Moeda do orçamento")}: <strong>{moeda??"—"}</strong> · {ui("Definida em Minha conta")}</Text>
                     <div className="funilador-campos-alinhados">
-                    <TextInput label={ui("Orçamento esperado")} aria-label={ui("Orçamento esperado (R$)")} leftSection={<span className="funilador-moeda" aria-hidden="true">R$</span>} leftSectionWidth={36} leftSectionPointerEvents="none" placeholder={ui("Ex.: 1500,00")} inputMode="decimal" value={orcamentoEsperado} onChange={evento => setOrcamentoEsperado(evento.currentTarget.value)} maxLength={13} disabled={enviando}/>
+                    <TextInput label={`${ui("Orçamento esperado")} (${moeda??"—"})`} aria-label={`${ui("Orçamento esperado")} (${moeda??"—"})`} leftSection={<span className="funilador-moeda" aria-hidden="true">{moeda==="USD"?"US$":moeda==="BRL"?"R$":"—"}</span>} leftSectionWidth={44} leftSectionPointerEvents="none" placeholder={ui("Ex.: 1500,00")} inputMode="decimal" value={orcamentoEsperado} onChange={evento => setOrcamentoEsperado(evento.currentTarget.value)} maxLength={13} disabled={enviando||!moeda}/>
                     <CampoData label={ui("Prazo esperado")} value={prazoEsperado} onChange={setPrazoEsperado} disabled={enviando}/>
                     </div>
 
                     {erroEnvio && <Alert color="red">{ui(erroEnvio ?? "")}</Alert>}
 
-                    <Button loading={enviando} onClick={() => void criarSolicitacao()}>{ui("Enviar solicitação")}</Button>
+                    <Button loading={enviando} disabled={!moeda} onClick={() => void criarSolicitacao()}>{ui("Enviar solicitação")}</Button>
                 </Stack>
             </Modal>
 
@@ -175,7 +190,7 @@ export function MinhasSolicitacoes() {
                         <Badge variant="light" color={statusSolicitacao[solicitacao.status].color}>{ui(statusSolicitacao[solicitacao.status].label)}</Badge>
                     </div>
                     <Text size="sm" c="dimmed" lineClamp={2} className={`${classes.quebra} funilador-registro-descricao`}>{solicitacao.descricao}</Text>
-                    <div className={classes.dados}><div><Text size="xs" c="dimmed">{ui("Orçamento esperado")}</Text><Text size="sm" fw={500}>{<NumeroModerno valor={solicitacao.orcamentoEsperado} moeda/>}</Text></div><div><Text size="xs" c="dimmed">{ui("Prazo esperado")}</Text><Text size="sm" fw={500}>{formatarPrazo(solicitacao.prazoEsperado)}</Text></div></div>
+                    <div className={classes.dados}><div><Text size="xs" c="dimmed">{ui("Orçamento esperado")}</Text><Text size="sm" fw={500}>{<NumeroModerno valor={solicitacao.orcamentoEsperado} moeda codigoMoeda={solicitacao.moeda??"BRL"}/>}</Text></div><div><Text size="xs" c="dimmed">{ui("Prazo esperado")}</Text><Text size="sm" fw={500}>{formatarPrazo(solicitacao.prazoEsperado)}</Text></div></div>
                     <Text size="xs" c="dimmed"><IconeModerno nome="calendario" tamanho={14}/>{ui("Enviada em")}{" "}{new Date(solicitacao.criadaEm).toLocaleDateString("pt-BR")}</Text>
                     <div className={classes.cardAcoes}><Button className="funilador-abrir-cartao funilador-acao-compacta" aria-label={`Ver detalhes de ${solicitacao.titulo}`} size="xs" variant="subtle" onClick={()=>setDetalhesId(solicitacao.id)}><span>{ui("Ver detalhes")}</span> <IconeModerno nome="abrir" tamanho={15}/></Button>{solicitacao.projetoId && <Button size="xs" variant="light" onClick={()=>navigate(`/portal/projetos?projeto=${solicitacao.projetoId}`)}>{ui("Ver projeto")}{" "}<IconeModerno nome="abrir" tamanho={15}/></Button>}</div>
                 </CartaoRegistro>)}

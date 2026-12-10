@@ -9,7 +9,7 @@ import { motion } from "motion/react";
 import { useAparencia, useMovimentoReduzido } from "../lib/contextoAparencia";
 import { IconArrowUpRight, IconCalendarDue, IconReceipt } from "@tabler/icons-react";
 import { Button, Card, Group, SegmentedControl, Stack, Text, Tooltip } from "@mantine/core";
-import { formatarValor } from "../lib/comercial";
+import { useFormatoResumo, useMoedaResumo } from "../lib/contextoMoedaResumo";
 import classes from "../styles/Financeiro.module.css";
 
 const SerieExpressiva = lazy(()=>import("./expressivo/GraficosExpressivos").then(m=>({default:m.SerieExpressiva})));
@@ -22,6 +22,8 @@ const rotuloValor = (v:number) => new Intl.NumberFormat("pt-BR",v<10000 ? {maxim
 const percentual = (valor:number, total:number) => total > 0 ? Math.min(100,100*valor/total) : 0;
 
 export function GraficoFinanceiro({titulo,subtitulo,meses,previsao=false,controle,onMes,onRecebido,mesAtual,className}:{titulo:string; subtitulo:string; meses:MesFinanceiro[]; previsao?:boolean; controle?:ReactNode; onMes?:(mes:string)=>void; onRecebido?:(mes:string)=>void; mesAtual?:string; className?:string}) {
+    const moeda = useMoedaResumo();
+    const formatarValor = useFormatoResumo();
     const ui = useInterface();
     const {aparencia} = useAparencia();
 
@@ -32,7 +34,7 @@ export function GraficoFinanceiro({titulo,subtitulo,meses,previsao=false,control
     const vazio = meses.every(m=>numero(m.recebido)+(previsao ? numero(m.previsto) : 0)===0);
     if(expressivo)return <Suspense fallback={<Text size="sm">{ui("Carregando análise...")}</Text>}><SerieExpressiva className={className} titulo={titulo} meses={meses} previsao={previsao} controle={controle} onMes={onMes} onRecebido={onRecebido} mesAtual={mesAtual}/></Suspense>;
     return <Card withBorder padding="sm" className={`${classes.grafico} ${className ?? ""}`}><Stack gap="sm">
-        <Group justify="space-between" align="start" gap={6}><Stack gap={2}><Text fw={600} className="funilador-grafico-titulo"><IconeModerno nome="grafico" tamanho={20}/>{titulo}</Text><Text size="xs" c="dimmed">{subtitulo}</Text></Stack>{controle}</Group>
+        <Group justify="space-between" align="start" gap={6}><Stack gap={2}><Text fw={600} className="funilador-grafico-titulo"><IconeModerno nome="grafico" tamanho={20}/>{titulo} · {moeda}</Text><Text size="xs" c="dimmed">{subtitulo}</Text></Stack>{controle}</Group>
         <Group gap="sm"><span className={classes.legenda}><i className={classes.recebido}/>{ui("Recebido")}</span>{previsao && <span className={classes.legenda}><i className={classes.previsto}/>{ui("A receber")}</span>}</Group>
         {meses.length > 0 ? <>
             <motion.div layout={moderno && !reduzir ? "size" : false} className={`${classes.chart} ${meses.length>6 ? classes.chartLongo : ""} ${moderno ? "funilador-grafico-unificado" : ""}`} style={{gridTemplateColumns:`repeat(${meses.length},minmax(0,1fr))`}}>
@@ -56,7 +58,7 @@ export function GraficoFinanceiro({titulo,subtitulo,meses,previsao=false,control
                     </Tooltip>;
                 })}
             </motion.div>
-            {moderno && <Text size="xs" c="dimmed">{ui("Valores em R$ (total das barras; valores abreviados quando necessário).")}</Text>}
+            {moderno && <Text size="xs" c="dimmed">{`${moeda} · ${ui("Total das barras; valores abreviados quando necessário.")}`}</Text>}
             {onMes && <Text size="xs" c="dimmed">{moderno && previsao && onRecebido ? ui("Clique no mês para abrir recebimentos (quando houver) ou vencimentos. Em valores exatos, escolha qualquer uma das duas consultas.") : previsao ? ui("Selecione um mês para consultar os vencimentos não atrasados.") : ui("Selecione um mês para consultar seus recebimentos.")}</Text>}
             {vazio && <Text size="xs" c="dimmed">{ui("Nenhum valor neste período.")}</Text>}
             <details className={classes.detalhes}><summary>{ui("Consultar valores exatos")}</summary>
@@ -74,7 +76,8 @@ export function HistoricoFinanceiro({meses,onMes}:{meses?:MesFinanceiro[]; onMes
     return <GraficoFinanceiro titulo={ui("Histórico de recebimentos")} subtitulo={ui("Período até o mês atual")} onMes={onMes} meses={(meses ?? []).slice(-Number(periodo))} controle={<SegmentedControl size="xs" value={periodo} onChange={setPeriodo} data={[{value:"3",label:"3m"},{value:"6",label:"6m"},{value:"12",label:"12m"}]}/>}/>;
 }
 
-export function DistribuicaoFinanceira({clientes,projetos,total,historico,onSelecionar}:{clientes?:GrupoFinanceiro[]; projetos?:GrupoFinanceiro[]; total:string; historico:boolean; onSelecionar?:(tipo:"cliente"|"projeto",id:string)=>void}) {
+export function DistribuicaoFinanceira({clientes,projetos,total,historico,onSelecionar,mostrarTotal=true}:{mostrarTotal?:boolean; clientes?:GrupoFinanceiro[]; projetos?:GrupoFinanceiro[]; total:string; historico:boolean; onSelecionar?:(tipo:"cliente"|"projeto",id:string)=>void}) {
+    const formatarValor = useFormatoResumo();
     const ui = useInterface();
     const [tipo,setTipo] = useState("cliente");
     const expressivo = useExpressivo();
@@ -82,10 +85,11 @@ export function DistribuicaoFinanceira({clientes,projetos,total,historico,onSele
     const base = numero(total);
     return <Card withBorder padding="sm" className={`${classes.distribuicao} funilador-distribuicao`}><Stack gap="xs">
         <Group justify="space-between" align="start" gap={6}><Stack gap={2}><Text fw={600} size="sm">{ui("Distribuição da seleção")}</Text><Text size="xs" c="dimmed">{historico ? ui("Recebimentos sem anulados") : ui("Saldo dos registros selecionados")} {ui("· Todas as páginas")}</Text></Stack><SegmentedControl size="xs" value={tipo} onChange={setTipo} data={[{value:"cliente",label:ui("Clientes")},{value:"projeto",label:ui("Projetos")}]}/></Group>
+        {expressivo && mostrarTotal && <Group justify="space-between" className="fc-distribuicao-total"><Text size="xs" c="dimmed">{ui("Total da seleção")}</Text><Text fw={800} size="lg">{formatarValor(total)}</Text></Group>}
         {expressivo && grupos && <Suspense fallback={<Text size="sm">{ui("Carregando distribuição...")}</Text>}><DistribuicaoExpressiva key={tipo} tipo={tipo === "cliente" ? "cliente" : "projeto"} grupos={grupos} selecionar={onSelecionar ? id=>onSelecionar(tipo === "cliente" ? "cliente" : "projeto",id) : undefined}/></Suspense>}
-        <TransicaoConteudo identidade={tipo}>{!grupos ? <Text size="xs" c="dimmed">{ui("Distribuição indisponível. Confira a versão da API.")}</Text> : grupos.length === 0 ? <Text size="xs" c="dimmed">{ui("Não há valores positivos para distribuir.")}</Text> : <>
-            {grupos.map(g=><div key={g.id} className={classes.grupo}><Group justify="space-between" gap={4} wrap="wrap">{onSelecionar && g.id!=="outros" ? <button type="button" className={`${classes.nomeGrupo} ${classes.grupoBotao}`} onClick={()=>onSelecionar(tipo === "cliente" ? "cliente" : "projeto",g.id)}>{g.nome}</button> : <Text size="xs" fw={500} className={classes.nomeGrupo}>{g.id==="outros"?ui("Outros"):g.nome}</Text>}<Text size="xs" className={classes.valor}>{formatarValor(g.valor)} · {percentual(numero(g.valor),base).toLocaleString("pt-BR",{maximumFractionDigits:1})}%</Text></Group><div className={classes.barraGrupo} aria-hidden="true"><div style={{width:`${percentual(numero(g.valor),base)}%`}}/></div></div>)}
+        <details className="fc-detalhes-discretos" open={!expressivo?true:undefined}><summary>{ui("Detalhamento por grupo")}</summary><TransicaoConteudo identidade={tipo}>{!grupos ? <Text size="xs" c="dimmed">{ui("Distribuição indisponível. Confira a versão da API.")}</Text> : grupos.length === 0 ? <Text size="xs" c="dimmed">{ui("Não há valores positivos para distribuir.")}</Text> : <>
+            {grupos.map(g=><div key={g.id} className={`${classes.grupo} fc-grupo-distribuicao`}><Group justify="space-between" gap={4} wrap="wrap">{onSelecionar && g.id!=="outros" ? <button type="button" className={`${classes.nomeGrupo} ${classes.grupoBotao}`} onClick={()=>onSelecionar(tipo === "cliente" ? "cliente" : "projeto",g.id)}>{g.nome}</button> : <Text size="xs" fw={500} className={classes.nomeGrupo}>{g.id==="outros"?ui("Outros"):g.nome}</Text>}<Text size="xs" className={classes.valor}>{formatarValor(g.valor)} · {percentual(numero(g.valor),base).toLocaleString("pt-BR",{maximumFractionDigits:1})}%</Text></Group><div className={classes.barraGrupo} aria-hidden="true"><div style={{width:`${percentual(numero(g.valor),base)}%`}}/></div></div>)}
             {grupos.some(g=>g.id==="outros") && <Text size="xs" c="dimmed">{ui("Outros reúne todos os grupos fora dos oito maiores.")}</Text>}
-        </>}</TransicaoConteudo>
+        </>}</TransicaoConteudo></details>
     </Stack></Card>;
 }

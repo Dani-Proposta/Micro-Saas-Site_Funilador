@@ -524,7 +524,7 @@ export function HistoricoMensagens({conversaId, projetoId, arquivada = false, la
                 </Group>
             </Group>
             {projetoId && dadosProjeto && <ResumoProjetoChat projetoId={projetoId} lado={lado} onFechar={() => setDadosProjeto(false)}/>}
-            {novaProposta && !somenteLeitura && <FormularioProposta endpoint={endpointPropostas} lado={lado} onAlterado={atualizarNegociacao} onFechar={() => setNovaProposta(false)}/>}
+            {novaProposta && !somenteLeitura && <FormularioProposta projetoId={projetoId??undefined} endpoint={endpointPropostas} lado={lado} onAlterado={atualizarNegociacao} onFechar={() => setNovaProposta(false)}/>}
             {erroLeitura && <Alert color="red">{ui(erroLeitura ?? "")}</Alert>}
             <Box pos="relative" className={classes.chatArea}>
                 <ScrollArea className={`${classes.chatScroll} ${chat.historico}`} offsetScrollbars viewportRef={viewportRef} onScrollPositionChange={aoRolar}>

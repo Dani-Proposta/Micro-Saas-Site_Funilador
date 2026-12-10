@@ -1,9 +1,11 @@
+import { PreferenciaMoedaCliente } from "./PreferenciaMoedaCliente";
 import { SeletorIdioma } from "./SeletorIdioma";
 import { traduzirErroPainel } from "../i18n/errosPainel";
 import { useTranslation } from "react-i18next";
+import { useInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { toast } from "../lib/toasts";
-import { ActionIcon, Alert, Button, Drawer, Group, Menu, Modal, PasswordInput, Stack, Text, TextInput, useComputedColorScheme } from "@mantine/core";
+import { ActionIcon, Alert, Button, Divider, Drawer, Group, Menu, Modal, PasswordInput, Stack, Text, TextInput, useComputedColorScheme } from "@mantine/core";
 import { useEffect, useState, useRef } from "react";
 import type { SubmitEvent } from "react";
 import { useExpressivo, useAparencia, useMovimentoReduzido } from "../lib/contextoAparencia";
@@ -66,6 +68,7 @@ type DadosConta = Omit<Aparencia,"tema"> & {
     admin: boolean;
     tema: Aparencia["tema"] | null;
     proximaAlteracaoNome: string | null;
+    criadaEm?: string | null;
 };
 
 async function consultarConta(caminho = "", corpo?: object, signal?: AbortSignal): Promise<DadosConta> {
@@ -125,7 +128,8 @@ function SenhaConta({voltar}: {voltar: () => void}) {
 }
 
 export function MenuConta({nome, sair, saindo = false, aoAbrir, aoAlterarNome}: {nome?: string | null; email?: string | null; sair: () => void; saindo?: boolean; aoAbrir?: () => void; aoAlterarNome?: (nome: string) => void}) {
-    const {t} = useTranslation("shell");
+    const {t, i18n} = useTranslation("shell");
+    const ui = useInterface();
     const {aparencia, aplicar} = useAparencia();
     const agora = useRelogio();
     const {pathname, key: chaveRota} = useLocation();
@@ -247,6 +251,7 @@ export function MenuConta({nome, sair, saindo = false, aoAbrir, aoAlterarNome}: 
                 {secao !== "configuracoes" && carregando && <Text size="sm" c="dimmed">{t("loadingAccount")}</Text>}
                 {secao !== "configuracoes" && erro && <Alert color="red">{traduzirErroPainel(erro, t)}</Alert>}
                 {!carregando && conta && secao === "dados" && <>
+                    <Text fw={700} size="sm">{ui("Dados cadastrais")}</Text>
                     <form onSubmit={salvarNome}>
                         <Stack gap="xs">
                             <TextInput label={t("name")} required maxLength={150} value={nomeEditado} disabled={bloqueado || salvando} onChange={e => setNomeEditado(e.currentTarget.value)} description={bloqueado && conta.proximaAlteracaoNome ? t("availableAt", {date: new Date(conta.proximaAlteracaoNome).toLocaleString("pt-BR")}) : !conta.admin ? t("nameInterval") : undefined}/>
@@ -254,7 +259,10 @@ export function MenuConta({nome, sair, saindo = false, aoAbrir, aoAlterarNome}: 
                         </Stack>
                     </form>
                     <TextInput label={t("accessEmail")} value={conta.email} readOnly description={t("emailNote")}/>
+                    <TextInput label={ui("Data de cadastro")} readOnly value={conta.criadaEm && Number.isFinite(Date.parse(conta.criadaEm)) ? new Intl.DateTimeFormat(i18n.resolvedLanguage === "en" ? "en-US" : "pt-BR", {dateStyle:"medium"}).format(new Date(conta.criadaEm)) : ui("Não definido")}/>
+                    <Divider label={ui("Segurança da conta")}/>
                     <Button variant="default" disabled={salvando} onClick={() => mudarSecao("senha")}>{t("changePassword")}</Button>
+                    {!conta.admin && usuarioId && <><Divider label={ui("Preferências da conta")}/><PreferenciaMoedaCliente key={usuarioId}/></>}
                 </>}
                 {!carregando && conta && secao === "preferencias" && <>
                     <EditorAparencia inicial={normalizarAparencia({...conta,tema:conta.tema ?? undefined})} salvando={salvando} salvar={v=>void salvarAparencia(v)}/>

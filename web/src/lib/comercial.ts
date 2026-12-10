@@ -1,11 +1,16 @@
 import { textoInterface } from "../i18n/interface";
 
 export type DadosSolicitacao = {
+    moeda?: Moeda;
     orcamentoEsperado: string | null;
     prazoEsperado: string | null;
 };
 
+export type Moeda = "BRL" | "USD";
+
 export type DadosProjeto = {
+    moeda?: Moeda;
+    moedaBloqueada?: boolean;
     valorAcordado: string | null;
     prazoAcordado: string | null;
     tecnologias: string[];
@@ -22,8 +27,8 @@ export type DadosProjetoAdmin = DadosProjeto & {
 export const prioridades = [{value: "baixa", label: "Baixa"}, {value: "normal", label: "Normal"}, {value: "alta", label: "Alta"}];
 
 //formatar valor e prazo
-export function formatarValor(valor: string | null | undefined) {
-    return valor == null ? textoInterface("Não definido") : new Intl.NumberFormat("pt-BR", {style: "currency", currency: "BRL"}).format(Number(valor));
+export function formatarValor(valor: string | null | undefined, moeda: Moeda = "BRL") {
+    return valor == null ? textoInterface("Não definido") : new Intl.NumberFormat("pt-BR", {style: "currency", currency: moeda}).format(Number(valor));
 }
 
 export function formatarPrazo(prazo: string | null | undefined) {

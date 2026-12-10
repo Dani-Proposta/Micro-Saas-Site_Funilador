@@ -1,3 +1,4 @@
+import { SeletorMoedaPreferencial, type Moeda } from "../components/SeletorMoedaPreferencial";
 import { useInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { useExpressivo } from "../lib/contextoAparencia";
@@ -15,7 +16,7 @@ import { caminhoMensagens, registrarOrigem } from "../lib/navegacaoContextual";
 import estrutura from "../styles/Estrutura.module.css";
 import classes from "../styles/Clientes.module.css";
 
-type Cliente = {id: string; nome: string; email: string | null; usuarioId: string | null; projetosAtivos: number};
+type Cliente = {id: string; nome: string; email: string | null; usuarioId: string | null; projetosAtivos: number; moedaPreferencial: Moeda};
 const porPagina = 20;
 const normalizar = (valor: string) => valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").trim();
 const iniciais = (nome: string) => nome.trim().split(/\s+/).slice(0, 2).map(p => Array.from(p)[0] ?? "").join("").toLocaleUpperCase("pt-BR");
@@ -39,6 +40,7 @@ export function Clientes() {
     const [clienteEditando, setClienteEditando] = useState<Cliente | null>(null);
     const [nome, setNome] = useState("");
     const [email, setEmail] = useState("");
+    const [moeda, setMoeda] = useState<Moeda>("BRL");
     const [enviando, setEnviando] = useState(false);
     const [erroCadastro, setErroCadastro] = useState("");
 
@@ -66,7 +68,7 @@ export function Clientes() {
         setParams(proximo, {replace:true});
     }
     function abrir(cliente: Cliente | null = null) {
-        setClienteEditando(cliente); setNome(cliente?.nome ?? ""); setEmail(cliente?.email ?? ""); setErroCadastro(""); setModalAberto(true);
+        setClienteEditando(cliente); setNome(cliente?.nome ?? ""); setEmail(cliente?.email ?? ""); setMoeda(cliente?.moedaPreferencial ?? "BRL"); setErroCadastro(""); setModalAberto(true);
     }
     function fechar() {if (!enviando) {setModalAberto(false); setClienteEditando(null); setErroCadastro("");}}
     async function salvar(event: SubmitEvent<HTMLFormElement>) {
@@ -74,7 +76,7 @@ export function Clientes() {
         setEnviando(true); setErroCadastro("");
         try {
             const resposta = await apiFetch(clienteEditando ? `/api/clientes/${clienteEditando.id}` : "/api/clientes", {
-                method: clienteEditando ? "PATCH" : "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({nome, email}),
+                method: clienteEditando ? "PATCH" : "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({nome, email, moedaPreferencial: moeda}),
             });
             const dados = await resposta.json();
             if (!resposta.ok) throw new Error(dados.erro ?? "Não foi possível salvar o cliente");
@@ -101,6 +103,7 @@ export function Clientes() {
             <form onSubmit={salvar}><Stack gap="sm">
                 <TextInput label={ui("Nome")} required maxLength={150} value={nome} onChange={e=>setNome(e.currentTarget.value)}/>
                 <TextInput label={ui("E-mail de contato")} description={clienteEditando?.usuarioId ? ui("Não altera o e-mail de acesso à conta.") : undefined} type="email" maxLength={254} placeholder={ui("Opcional")} value={email} onChange={e=>setEmail(e.currentTarget.value)}/>
+                <SeletorMoedaPreferencial value={moeda} onChange={setMoeda} disabled={enviando}/>
                 {erroCadastro && <Alert color="red">{ui(erroCadastro ?? "")}</Alert>}
                 <Group justify="flex-end"><Button variant="default" disabled={enviando} onClick={fechar}>{ui("Cancelar")}</Button><Button type="submit" loading={enviando}>{clienteEditando ? ui("Salvar alterações") : ui("Cadastrar cliente")}</Button></Group>
             </Stack></form>

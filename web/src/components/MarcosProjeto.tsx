@@ -1,3 +1,4 @@
+import { PreviaCambioRecebimento, ResumoCambioRecebimento, RevisarCambioRecebimento, type DadosCambioRecebimento } from "./CambioRecebimento";
 import { useInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { useExpressivo } from "../lib/contextoAparencia";
@@ -9,12 +10,12 @@ import classes from "../styles/Trabalho.module.css";
 import { Carregamento } from "./Carregamento";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Badge, Button, Card, Checkbox, Divider, Group, Menu, Modal, Radio, Select, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from "@mantine/core";
-import { formatarPrazo, formatarValor } from "../lib/comercial";
+import { formatarPrazo, formatarValor as formatarValorMoeda, type Moeda } from "../lib/comercial";
 import type { DadosProjeto } from "../lib/comercial";
 import { hojePortal, pagamentoNecessario } from "../lib/pendenciasProjeto";
 
 type StatusMarco = "pendente" | "em_andamento" | "aguardando_validacao" | "concluido" | "cancelado";
-type Pagamento = {id: string; valor: string; recebidoEm: string; anuladoEm: string | null};
+type Pagamento = DadosCambioRecebimento & {id: string; valor: string; recebidoEm: string; anuladoEm: string | null; taxaEfetiva?:string|null};
 type Marco = {
     id: string;
     titulo: string;
@@ -34,7 +35,7 @@ type Marco = {
     validado?: boolean;
     versao: string;
 };
-export type ResumoMarcos = {id: string; modoProgresso: DadosProjeto["modoProgresso"]; progresso: number | null; atualizadaEm: string; valorAcordado: string | null; prazoAcordado: string | null; totalPago: string; valorDistribuido?: string; valorRestante?: string | null; marcos: Marco[]};
+export type ResumoMarcos = {id: string; moeda?: Moeda; moedaBloqueada?:boolean; modoProgresso: DadosProjeto["modoProgresso"]; progresso: number | null; atualizadaEm: string; valorAcordado: string | null; prazoAcordado: string | null; totalPago: string; valorDistribuido?: string; valorRestante?: string | null; marcos: Marco[]};
 type Edicao = {id: string | null; titulo: string; descricao: string; status: StatusMarco; valor: string; prazoEntrega: string; vencimento: string; cobrancaIniciada: boolean; bloqueiaProgresso: boolean; saldoDispensado: boolean};
 type Projeto = DadosProjeto & {id: string; status: string; arquivadaEm?: string | null};
 
@@ -65,6 +66,8 @@ function podeExcluir(marco: Marco) {
 //admin e cliente: acompanhar marcos
 export function MarcosProjeto({projeto, lado = "admin", onAtualizado, focoValidacao = false, focoPagamento = false, focoMarco}: {projeto: Projeto; lado?: "admin" | "cliente"; onAtualizado?: (dados: ResumoMarcos) => void; focoValidacao?: boolean; focoPagamento?: boolean; focoMarco?: string}) {
     const ui = useInterface();
+    const moedaContrato = projeto.moeda ?? "BRL";
+    const formatarValor = (valor: string | null | undefined) => formatarValorMoeda(valor, moedaContrato);
     const admin = lado === "admin";
     const expressivo=useExpressivo();
     const consultarFechado=expressivo && !focoValidacao && !focoPagamento;
@@ -76,7 +79,7 @@ export function MarcosProjeto({projeto, lado = "admin", onAtualizado, focoValida
     const [resumo, setResumo] = useState<ResumoMarcos | null>(null);
     const [erro, setErro] = useState<string | null>(null);
     const [edicao, setEdicao] = useState<Edicao | null>(null);
-    const [pagamento, setPagamento] = useState<{marcoId: string; pagamentoId: string; valor: string; recebidoEm: string} | null>(null);
+    const [pagamento, setPagamento] = useState<{marcoId: string; pagamentoId: string; valor: string; recebidoEm: string; taxaEfetiva:string} | null>(null);
     const [filtro, setFiltro] = useState(admin && !focoMarco ? "ativos" : "todos");
     const [historicos, setHistoricos] = useState<string[]>([]);
     const [cancelamento, setCancelamento] = useState<{marco: Marco; dispensar: boolean} | null>(null);
@@ -188,12 +191,12 @@ export function MarcosProjeto({projeto, lado = "admin", onAtualizado, focoValida
         const valorAnterior = anterior ? Math.round(Number(anterior.saldoDispensado ? anterior.recebido : anterior.valor ?? 0) * 100) : 0;
         const novoDistribuido = distribuido - valorAnterior + (dados.saldoDispensado ? recebido : novoValor);
         if (restante !== null && novoDistribuido > distribuido && novoDistribuido > Math.round(Number(projeto.valorAcordado) * 100) && !window.confirm(ui("Os marcos ultrapassam o valor acordado. Continuar?"))) return;
-        if (await enviar(id ? `${endpoint}/${id}` : endpoint, id ? "PATCH" : "POST", dados, id ? "Marco atualizado" : "Marco criado")) {setEdicao(null); if (!id) setFiltro("ativos");}
+        if (await enviar(id ? `${endpoint}/${id}` : endpoint, id ? "PATCH" : "POST", {...dados,moeda:moedaContrato}, id ? "Marco atualizado" : "Marco criado")) {setEdicao(null); if (!id) setFiltro("ativos");}
     }
 
     async function concluirMarco(marco: Marco, concluido: boolean) {
         const {id, ...dados} = novaEdicao(marco);
-        await enviar(`${endpoint}/${id}`, "PATCH", {...dados, status: concluido ? "concluido" : "pendente", saldoDispensado: false}, concluido ? "Marco concluído" : "Marco reaberto");
+        await enviar(`${endpoint}/${id}`, "PATCH", {...dados, moeda:moedaContrato, status: concluido ? "concluido" : "pendente", saldoDispensado: false}, concluido ? "Marco concluído" : "Marco reaberto");
     }
 
     async function registrarPagamento() {
@@ -203,7 +206,7 @@ export function MarcosProjeto({projeto, lado = "admin", onAtualizado, focoValida
         const marco = marcos.find(m => m.id === marcoId);
         if (!marco || Math.round(Number(dados.valor.replace(",", ".")) * 100) > Math.round(Number(marco.saldo) * 100)) {setErro("O valor excede o saldo pendente"); return;}
         if (!window.confirm(`${ui("Registrar recebimento de")} ${formatarValor(dados.valor.replace(",", "."))}?`)) return;
-        if (await enviar(`${endpoint}/${marcoId}/pagamentos`, "POST", dados, "Pagamento registrado")) setPagamento(null);
+        if (await enviar(`${endpoint}/${marcoId}/pagamentos`, "POST", {...dados,moeda:moedaContrato}, "Pagamento registrado")) setPagamento(null);
     }
 
     //admin: anular recebimento
@@ -239,7 +242,7 @@ export function MarcosProjeto({projeto, lado = "admin", onAtualizado, focoValida
 
     function abrirPagamento(marco: Marco) {
         const hoje = new Intl.DateTimeFormat("sv-SE", {timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit"}).format(new Date());
-        setPagamento({marcoId: marco.id, pagamentoId: crypto.randomUUID(), valor: marco.saldo ?? "", recebidoEm: hoje});
+        setPagamento({marcoId: marco.id, pagamentoId: crypto.randomUUID(), valor: marco.saldo ?? "", recebidoEm: hoje, taxaEfetiva:""});
         setErro(null);
     }
 
@@ -249,7 +252,7 @@ export function MarcosProjeto({projeto, lado = "admin", onAtualizado, focoValida
         <Textarea label={ui("Descrição")} autosize minRows={2} maxRows={6} maxLength={5000} value={edicao.descricao} onChange={e => alterarEdicao("descricao", e.currentTarget.value)} disabled={salvando}/>
         <SimpleGrid cols={{base: 1, sm: 2}} className="funilador-campos-alinhados">
             <Select label="Status" data={statusMarcos.filter(s => (s.value !== "cancelado" || edicao.status === "cancelado") && (!cancelado || s.value === edicao.status)).map(o=>({...o,label:ui(o.label)}))} value={edicao.status} allowDeselect={false} disabled={salvando} onChange={v => {if (v) setEdicao(atual => atual ? {...atual, status: v as StatusMarco, saldoDispensado: v === "cancelado" && atual.saldoDispensado} : atual);}}/>
-            <TextInput label={ui("Valor")} aria-label={ui("Valor (R$)")} leftSection={<span className="funilador-moeda" aria-hidden="true">R$</span>} leftSectionWidth={36} leftSectionPointerEvents="none" inputMode="decimal" maxLength={13} value={edicao.valor} onChange={e => alterarEdicao("valor", e.currentTarget.value)} disabled={salvando}/>
+            <TextInput label={ui("Valor")} aria-label={`${ui("Valor")} (${moedaContrato})`} leftSection={<span className="funilador-moeda" aria-hidden="true">{moedaContrato === "USD" ? "US$" : "R$"}</span>} leftSectionWidth={36} leftSectionPointerEvents="none" inputMode="decimal" maxLength={13} value={edicao.valor} onChange={e => alterarEdicao("valor", e.currentTarget.value)} disabled={salvando}/>
             <CampoData label={ui("Prazo de entrega")} value={edicao.prazoEntrega} onChange={valor => alterarEdicao("prazoEntrega", valor)} disabled={salvando}/>
             <CampoData label={ui("Vencimento do pagamento")} value={edicao.vencimento} onChange={valor => alterarEdicao("vencimento", valor)} disabled={salvando}/>
         </SimpleGrid>
@@ -318,11 +321,11 @@ export function MarcosProjeto({projeto, lado = "admin", onAtualizado, focoValida
                 <Group justify="space-between" align="flex-start"><Group gap="xs" wrap="nowrap" style={{minWidth: 0, flex: 1}}>{!somenteLeitura && !cancelado && marco.status !== "cancelado" && <Checkbox aria-label={`Concluir ${marco.titulo}`} checked={marco.status === "concluido"} disabled={ocupado} onChange={e => void concluirMarco(marco, e.currentTarget.checked)}/>}<Text fw={600} style={{overflowWrap: "anywhere", minWidth: 0}}>{marco.titulo}</Text></Group><Badge color={cores[marco.status]}>{ui(statusMarcos.find(s => s.value === marco.status)?.label ?? "")}</Badge></Group>
                 {marco.descricao && <Text size="sm" style={{whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}>{marco.descricao}</Text>}
                 {apenasPagamento ? <><Group justify="space-between"><Text size="sm" c="dimmed">{ui("Saldo a pagar")}</Text><Text fw={700} size="lg" c={marco.vencimento && marco.vencimento < hoje ? "red" : undefined}>{formatarValor(marco.saldo)}</Text></Group><Text size="sm">{ui("Vencimento:")}{" "}{ui(formatarPrazo(marco.vencimento))}</Text><Text size="sm" c="dimmed">{ui("Valor do marco:")}{" "}{ui(formatarValor(marco.valor))} {ui("· Já pago:")}{" "}{formatarValor(marco.recebido)}</Text>{marco.bloqueiaProgresso && !cancelado && marco.status !== "cancelado" && <Text size="sm" c="orange">{ui("Aguardando pagamento para prosseguir")}</Text>}</> : apenasValidacao ? <Text size="sm" c="dimmed">{ui("Entrega:")}{" "}{ui(formatarPrazo(marco.prazoEntrega))}</Text> : <SimpleGrid className={classes.marcoDados} cols={{base: 1, xs: 2, md: 3}}><Text size="sm">{ui("Entrega:")}{" "}{ui(formatarPrazo(marco.prazoEntrega))}</Text><Text size="sm">{ui("Valor:")}{" "}{ui(formatarValor(marco.valor))}</Text><Text size="sm">{admin ? ui("Recebido") : ui("Pago")}: {formatarValor(marco.recebido)}</Text><Text size="sm">{ui("Saldo:")}{" "}{formatarValor(marco.saldo)}</Text><Text size="sm">{ui("Vencimento:")}{" "}{ui(formatarPrazo(marco.vencimento))}</Text><Text size="sm" fw={500}>{ui(statusPagamento(marco, cancelado))}</Text></SimpleGrid>}
-                {!foco && marco.pagamentos.length > 0 && <><Divider/><Button size="xs" variant="subtle" onClick={() => setHistoricos(old => old.includes(marco.id) ? old.filter(id => id !== marco.id) : [...old, marco.id])}>{historicos.includes(marco.id) ? ui("Recolher histórico") : `${ui("Ver histórico")} (${marco.pagamentos.length})`}</Button>{historicos.includes(marco.id) && marco.pagamentos.map(p => <Group key={p.id} justify="space-between" wrap="wrap"><Stack gap={2}><Text size="xs" td={p.anuladoEm ? "line-through" : undefined}>{formatarPrazo(p.recebidoEm)} · {formatarValor(p.valor)}</Text>{p.anuladoEm && <Text size="xs" c="dimmed">{ui("Anulado em")}{" "}{new Date(p.anuladoEm).toLocaleString("pt-BR")}</Text>}</Stack>{!somenteLeitura && !p.anuladoEm && <Button size="xs" color="red" variant="subtle" disabled={ocupado} onClick={() => void anularPagamento(marco, p)}>{ui("Desfazer")}</Button>}</Group>)}</>}
+                {!foco && marco.pagamentos.length > 0 && <><Divider/><Button size="xs" variant="subtle" onClick={() => setHistoricos(old => old.includes(marco.id) ? old.filter(id => id !== marco.id) : [...old, marco.id])}>{historicos.includes(marco.id) ? ui("Recolher histórico") : `${ui("Ver histórico")} (${marco.pagamentos.length})`}</Button>{historicos.includes(marco.id) && marco.pagamentos.map(p => <Group key={p.id} justify="space-between" wrap="wrap"><Stack gap={2}><Text size="xs" td={p.anuladoEm ? "line-through" : undefined}>{formatarPrazo(p.recebidoEm)} · {formatarValor(p.valor)}</Text>{admin && moedaContrato==="USD" && <><ResumoCambioRecebimento dados={p}/>{!p.anuladoEm&&<RevisarCambioRecebimento id={p.id} onAtualizar={()=>setRevisao(v=>v+1)}/>}</>}{p.anuladoEm && <Text size="xs" c="dimmed">{ui("Anulado em")}{" "}{new Date(p.anuladoEm).toLocaleString("pt-BR")}</Text>}</Stack>{!somenteLeitura && !p.anuladoEm && <Button size="xs" color="red" variant="subtle" disabled={ocupado} onClick={() => void anularPagamento(marco, p)}>{ui("Desfazer")}</Button>}</Group>)}</>}
                 {!admin && !apenasPagamento && !cancelado && !projeto.arquivadaEm && marco.status === "aguardando_validacao" && <Button size="xs" className="ex-acao-especial" color="green" variant="light" disabled={salvando} onClick={() => {setErro(null); setValidacao(marco);}}>{ui("Validar entrega")}</Button>}
                 {!somenteLeitura && <Group justify="flex-end"><Menu shadow="md" position="bottom-end"><Menu.Target><Button size="xs" variant="light" disabled={ocupado} aria-label={`Opções de ${marco.titulo}`}>⋮</Button></Menu.Target><Menu.Dropdown><Menu.Item onClick={() => {setEdicao(novaEdicao(marco)); setErro(null);}}>{ui("Editar")}</Menu.Item><Menu.Item onClick={() => void enviar(`${endpoint}/${marco.id}/visibilidade`, "PATCH", {oculto: !marco.oculto}, marco.oculto ? "Marco exibido" : "Marco ocultado")}>{marco.oculto ? ui("Exibir na lista") : ui("Ocultar da lista")}</Menu.Item><Menu.Item color="orange" onClick={() => cancelarMarco(marco)}>{marco.status === "cancelado" ? ui("Revisar cobrança") : ui("Cancelar marco")}</Menu.Item><Menu.Item color="red" disabled={!podeExcluir(marco)} onClick={() => void excluirMarco(marco)}>{ui("Excluir marco")}</Menu.Item>{!podeExcluir(marco) && <Menu.Label>{marco.pagamentos.length ? ui("Possui histórico de pagamentos") : marco.acordado ? ui("Marco acordado") : marco.validado ? ui("Possui validação do cliente") : marco.cobrancaIniciada ? ui("Cobrança iniciada") : ui("Marco não está pendente")}</Menu.Label>}</Menu.Dropdown></Menu>{Number(marco.saldo) > 0 && (!cancelado || ["concluido", "cancelado", "aguardando_validacao"].includes(marco.status) || marco.cobrancaIniciada) && <Button size="xs" variant="light" color="green" disabled={ocupado} onClick={() => abrirPagamento(marco)}>{ui("Registrar pagamento")}</Button>}</Group>}
                 {edicao?.id === marco.id && !somenteLeitura && editor}
-                {pagamento?.marcoId === marco.id && !somenteLeitura && <Stack gap="xs"><Divider/><TextInput label={ui("Valor recebido")} aria-label={ui("Valor recebido (R$)")} leftSection={<span className="funilador-moeda" aria-hidden="true">R$</span>} leftSectionWidth={36} leftSectionPointerEvents="none" inputMode="decimal" maxLength={13} value={pagamento.valor} onChange={e => {const valor = e.currentTarget.value; setPagamento(p => p ? {...p, valor} : p);}} disabled={salvando}/><CampoData label={ui("Data do recebimento")} value={pagamento.recebidoEm} onChange={recebidoEm => setPagamento(p => p ? {...p, recebidoEm} : p)} disabled={salvando}/>{erro && <Alert color="red">{ui(erro ?? "")}</Alert>}<Group justify="flex-end"><Button variant="default" disabled={salvando} onClick={() => {setPagamento(null); setErro(null);}}>{ui("Cancelar")}</Button><Button loading={salvando} disabled={!pagamento.valor.trim() || !pagamento.recebidoEm} onClick={() => void registrarPagamento()}>{ui("Registrar")}</Button></Group></Stack>}
+                {pagamento?.marcoId === marco.id && !somenteLeitura && <Stack gap="xs"><Divider/><TextInput label={ui("Valor recebido")} aria-label={`${ui("Valor recebido")} (${moedaContrato})`} leftSection={<span className="funilador-moeda" aria-hidden="true">{moedaContrato === "USD" ? "US$" : "R$"}</span>} leftSectionWidth={36} leftSectionPointerEvents="none" inputMode="decimal" maxLength={13} value={pagamento.valor} onChange={e => {const valor = e.currentTarget.value; setPagamento(p => p ? {...p, valor} : p);}} disabled={salvando}/>{moedaContrato === "USD" && <TextInput label={ui("Taxa efetiva (BRL por USD)")} description={ui("Opcional. Informe apenas a taxa realmente utilizada; deixe vazio se não houve conversão.")} value={pagamento.taxaEfetiva} onChange={e=>{const taxaEfetiva=e.currentTarget.value;setPagamento(p=>p?{...p,taxaEfetiva}:p);}} inputMode="decimal" maxLength={11} disabled={salvando}/>}<CampoData label={ui("Data do recebimento")} value={pagamento.recebidoEm} onChange={recebidoEm => setPagamento(p => p ? {...p, recebidoEm} : p)} disabled={salvando}/>{moedaContrato==="USD"&&<PreviaCambioRecebimento data={pagamento.recebidoEm} valor={pagamento.valor} taxaEfetiva={pagamento.taxaEfetiva}/> }{erro && <Alert color="red">{ui(erro ?? "")}</Alert>}<Group justify="flex-end"><Button variant="default" disabled={salvando} onClick={() => {setPagamento(null); setErro(null);}}>{ui("Cancelar")}</Button><Button loading={salvando} disabled={!pagamento.valor.trim() || !pagamento.recebidoEm} onClick={() => void registrarPagamento()}>{ui("Registrar")}</Button></Group></Stack>}
             </Stack></Card>)}
         </>}
     </Stack></Card>;

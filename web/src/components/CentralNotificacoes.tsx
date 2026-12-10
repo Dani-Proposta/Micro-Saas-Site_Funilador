@@ -20,6 +20,7 @@ import { useNavigate } from "react-router";
 import { useAtualizacaoPeriodica } from "../hooks/useAtualizacaoPeriodica";
 import { caminhoPendencia } from "../lib/selecionarPendencias";
 import { caminhoPagamento } from "../lib/pendenciasProjeto";
+import { totaisPendencia } from "../lib/totaisPendencias";
 import { formatarValor } from "../lib/comercial";
 import { useAparencia, useMovimentoReduzido, useExpressivo } from "../lib/contextoAparencia";
 
@@ -71,7 +72,7 @@ function iconePendencia(categoria: string): keyof typeof desenhos {
 }
 const rotulos = {mensagem: "Mensagem", solicitacao: "Solicitação", projeto: "Projeto", conversa: "Conversa", reabertura: "Reabertura"};
 
-type Pendencia = {categoria: string; titulo: string; subtitulo: string; projetoId: string | null; marcoId: string | null; conversaId: string | null; total: number; totalValor: string | null};
+type Pendencia = {categoria: string; titulo: string; subtitulo: string; projetoId: string | null; marcoId: string | null; conversaId: string | null; total: number; totalValor: string | null; totalBRL?: string | null; totalUSD?: string | null};
 const alertas = [
     {id:"pagamento_atrasado",nome:"Pagamentos atrasados",urgente:true},
     {id:"entrega_atrasada",nome:"Entregas atrasadas",urgente:true},
@@ -325,7 +326,7 @@ export function CentralNotificacoes({lado}: {lado: "admin" | "cliente"}) {
                                     <Group gap={8} wrap="nowrap" className={visual.tituloPendencia}>{comIcones && <span className={visual.icone}><IconeNotificacao tipo={iconePendencia(a.id)} moderno={modernoDesktop}/></span>}<Text size="sm" fw={600} c={a.urgente?"red":"orange"}>{ui(a.nome)} · {itens[0].total}</Text></Group>
                                     <Badge color={a.urgente?"red":"orange"} variant={minimalista ? "outline" : undefined} size="xs">{a.urgente?ui("Urgente"):ui("Importante")}</Badge>
                                 </Group>
-                                {itens[0].totalValor !== null && <Text size="sm" fw={600}>{formatarValor(itens[0].totalValor)}</Text>}
+                                {totaisPendencia(itens[0]).map(t=><Text key={t.moeda} size="sm" fw={600}>{formatarValor(t.valor,t.moeda)}</Text>)}
                                 {itens.slice(0,2).map((p,i)=><UnstyledButton key={i} w="100%" py={4} className={visual.linkPendencia} onClick={()=>abrirPendencia(p)}>{modernoDesktop ? <Group justify="space-between" wrap="nowrap" gap={4}><Text size="sm" lineClamp={1}>{p.titulo}</Text><IconChevronRight size={15} aria-hidden="true"/></Group> : <Text size="sm" lineClamp={1}>{p.titulo} ›</Text>}<Text size="xs" c="dimmed" lineClamp={1}>{p.subtitulo}</Text></UnstyledButton>)}
                                 {itens[0].total > 2 && <Button size="compact-xs" variant="subtle" onClick={()=>{navigate(lado === "admin"?"/":"/portal");alterarAbertura(false);}}>{ui("Ver todas no Dashboard")}</Button>}
                             </Box>;
