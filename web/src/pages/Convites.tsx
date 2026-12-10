@@ -1,3 +1,4 @@
+import { useInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { ConfirmacaoExpressiva } from "../components/expressivo/EfeitosExpressivos";
 import { CabecalhoModerno, IconeModerno } from "../components/AcabamentoModerno";
@@ -14,6 +15,7 @@ type Convite = {
     clienteNome: string | null;
     criadoEm: string;
     expiraEm: string;
+    idiomaInicial: "pt-BR" | "en";
     usadoEm: string | null;
     revogadoEm: string | null;
     estado: "pendente" | "utilizado" | "revogado" | "expirado";
@@ -36,6 +38,7 @@ const coresEstado = {
 };
 
 export function Convites() {
+    const ui = useInterface();
 
     const moderno = useModerno();
     const [filtro,setFiltro] = useState("todos");
@@ -51,6 +54,7 @@ export function Convites() {
     const [tipo, setTipo] = useState<"livre" | "vinculado">("livre");
     const [clienteId, setClienteId] = useState<string | null>(null);
     const [validadeHoras, setValidadeHoras] = useState("48");
+    const [idiomaInicial, setIdiomaInicial] = useState<"pt-BR" | "en">("pt-BR");
 
     const [gerando, setGerando] = useState(false);
     const [erroGeracao, setErroGeracao] = useState<string | null>(null);
@@ -113,6 +117,7 @@ export function Convites() {
         setClienteId(null);
         setTipo("livre");
         setValidadeHoras("48");
+        setIdiomaInicial("pt-BR");
         setConviteGerado(null);
         setErroGeracao(null);
         setCopiado(false);
@@ -135,6 +140,7 @@ export function Convites() {
                 body: JSON.stringify({
                     clienteId: tipo === "vinculado" ? clienteId : null,
                     validadeHoras: Number(validadeHoras),
+                    idiomaInicial,
                 }),
             });
 
@@ -234,61 +240,62 @@ export function Convites() {
     const visiveis = moderno ? convites.filter(c=>filtro === "todos" || (filtro === "nao_utilizado" ? c.estado !== "utilizado" : c.estado === filtro)).sort((a,b)=>ordem === "recentes" ? b.criadoEm.localeCompare(a.criadoEm) : a.criadoEm.localeCompare(b.criadoEm)) : convites;
     return (
         <Stack gap="md">
-            <CabecalhoModerno titulo="Convites" secao="Gestão de acesso" icone="convites" ordem={2} acoes={<Button size="xs" onClick={() => setModalAberto(true)}>+ Novo convite</Button>} original={<Group justify="space-between"><Title order={2}>Convites</Title><Button size="xs" onClick={() => setModalAberto(true)}>+ Novo convite</Button></Group>}/>
+            <CabecalhoModerno titulo={ui("Convites")} secao={ui("Gestão de acesso")} icone="convites" ordem={2} acoes={<Button size="xs" onClick={() => setModalAberto(true)}>{ui("+ Novo convite")}</Button>} original={<Group justify="space-between"><Title order={2}>{ui("Convites")}</Title><Button size="xs" onClick={() => setModalAberto(true)}>{ui("+ Novo convite")}</Button></Group>}/>
 
-            <Text c="dimmed" size="sm">Crie convites de acesso para novos clientes ou clientes já cadastrados.</Text>
+            <Text c="dimmed" size="sm">{ui("Crie convites de acesso para novos clientes ou clientes já cadastrados.")}</Text>
 
-            <Modal opened={modalAberto} onClose={fecharModal} title="Novo convite" centered closeOnEscape={!gerando} closeOnClickOutside={!gerando} withCloseButton={!gerando}>
+            <Modal opened={modalAberto} onClose={fecharModal} title={ui("Novo convite")} centered closeOnEscape={!gerando} closeOnClickOutside={!gerando} withCloseButton={!gerando}>
                 <Stack gap="md">
                     {!conviteGerado ? (
                         <>
-                            <SegmentedControl value={tipo} onChange={(valor) => {if (valor === "livre" || valor === "vinculado") setTipo(valor);}} data={[{value: "livre", label: "Novo cliente"}, {value: "vinculado", label: "Cliente existente"}]}/>
+                            <SegmentedControl value={tipo} onChange={(valor) => {if (valor === "livre" || valor === "vinculado") setTipo(valor);}} data={[{value: "livre", label: ui("Novo cliente")}, {value: "vinculado", label: ui("Cliente existente")}]}/>
                             {tipo === "vinculado" && (
-                            <Select label="Cliente" placeholder="Selecione um cliente" searchable data={clientes.map((cliente) => ({value: cliente.id,label: cliente.usuarioId ? `${cliente.nome} — Já possui acesso` : cliente.nome,disabled: cliente.usuarioId !== null}))} value={clienteId} onChange={setClienteId}/>)}
-                            <Select label="Validade" value={validadeHoras} allowDeselect={false} onChange={(valor) => {if (valor) setValidadeHoras(valor);}} data={[{value: "24", label: "24 horas"}, {value: "48", label: "48 horas"}, {value: "168", label: "7 dias"}]}/>
-                            {erroGeracao && <Alert color="red">{erroGeracao}</Alert>}
-                            <Button loading={gerando} onClick={() => void gerarConvite()}>Gerar convite</Button>
+                            <Select label={ui("Cliente")} placeholder={ui("Selecione um cliente")} searchable data={clientes.map((cliente) => ({value: cliente.id,label: cliente.usuarioId ? `${cliente.nome} — ${ui("Já possui acesso")}` : cliente.nome,disabled: cliente.usuarioId !== null}))} value={clienteId} onChange={setClienteId}/>)}
+                            <Select label={ui("Validade")} value={validadeHoras} allowDeselect={false} onChange={(valor) => {if (valor) setValidadeHoras(valor);}} data={[{value: "24", label: ui("24 horas")}, {value: "48", label: ui("48 horas")}, {value: "168", label: ui("7 dias")}]}/>
+                            <Select label={ui("Idioma inicial do convite")} value={idiomaInicial} allowDeselect={false} disabled={gerando} onChange={valor => {if (valor === "pt-BR" || valor === "en") setIdiomaInicial(valor);}} data={[{value:"pt-BR", label:"Português (Brasil)"},{value:"en", label:"English"}]}/>
+                            {erroGeracao && <Alert color="red">{ui(erroGeracao ?? "")}</Alert>}
+                            <Button loading={gerando} onClick={() => void gerarConvite()}>{ui("Gerar convite")}</Button>
                         </>
                     ) : (
                         <>
-                            <Alert color="green">Convite gerado com sucesso! Copie o link antes de fechar.</Alert>
+                            <Alert color="green">{ui("Convite gerado com sucesso! Copie o link antes de fechar.")}</Alert>
                             <Text size="sm" style={{overflowWrap: "anywhere"}}>{conviteGerado}</Text>
-                            {erroGeracao && <Alert color="red">{erroGeracao}</Alert>}
-                            <Button onClick={() => void copiarConvite()}>{copiado ? "Copiado" : "Copiar link"}</Button>
+                            {erroGeracao && <Alert color="red">{ui(erroGeracao ?? "")}</Alert>}
+                            <Button onClick={() => void copiarConvite()}>{copiado ? ui("Copiado") : ui("Copiar link")}</Button>
                         </>
                     )}
                 </Stack>
             </Modal>
 
-            <Modal opened={confirmarRevogacao !== null} onClose={() => {if (!revogando) setConfirmarRevogacao(null);}} title="Revogar convite" centered closeOnEscape={!revogando} closeOnClickOutside={!revogando} withCloseButton={!revogando}>
+            <Modal opened={confirmarRevogacao !== null} onClose={() => {if (!revogando) setConfirmarRevogacao(null);}} title={ui("Revogar convite")} centered closeOnEscape={!revogando} closeOnClickOutside={!revogando} withCloseButton={!revogando}>
                 <Stack gap="md">
-                    <Text size="sm">Deseja revogar este convite? Ele não poderá mais ser utilizado.</Text>
-                    {erroRevogacao && <Alert color="red">{erroRevogacao}</Alert>}
+                    <Text size="sm">{ui("Deseja revogar este convite? Ele não poderá mais ser utilizado.")}</Text>
+                    {erroRevogacao && <Alert color="red">{ui(erroRevogacao ?? "")}</Alert>}
 
                     <Group justify="flex-end">
-                        <Button variant="default" disabled={revogando} onClick={() => setConfirmarRevogacao(null)}>Voltar</Button>
-                        <ConfirmacaoExpressiva loading={revogando} confirmar={() => {if (confirmarRevogacao) void revogarConvite(confirmarRevogacao);}}>Confirmar revogação</ConfirmacaoExpressiva>
+                        <Button variant="default" disabled={revogando} onClick={() => setConfirmarRevogacao(null)}>{ui("Voltar")}</Button>
+                        <ConfirmacaoExpressiva loading={revogando} confirmar={() => {if (confirmarRevogacao) void revogarConvite(confirmarRevogacao);}}>{ui("Confirmar revogação")}</ConfirmacaoExpressiva>
                     </Group>
                 </Stack>
             </Modal>
                         
-            <Modal opened={confirmarExclusao !== null} onClose={() => {if (!excluindo) setConfirmarExclusao(null);}} title="Excluir convite" centered closeOnEscape={!excluindo} closeOnClickOutside={!excluindo} withCloseButton={!excluindo}>
+            <Modal opened={confirmarExclusao !== null} onClose={() => {if (!excluindo) setConfirmarExclusao(null);}} title={ui("Excluir convite")} centered closeOnEscape={!excluindo} closeOnClickOutside={!excluindo} withCloseButton={!excluindo}>
                 <Stack gap="md">
-                    <Text size="sm">Deseja excluir este convite definitivamente? Essa ação não poderá ser desfeita</Text>
-                    <Text size="xs" c="dimmed">O cliente e sua conta de acesso, caso existam, não serão excluídos</Text>
-                    {erroExclusao && <Alert color="red">{erroExclusao}</Alert>}
+                    <Text size="sm">{ui("Deseja excluir este convite definitivamente? Essa ação não poderá ser desfeita")}</Text>
+                    <Text size="xs" c="dimmed">{ui("O cliente e sua conta de acesso, caso existam, não serão excluídos")}</Text>
+                    {erroExclusao && <Alert color="red">{ui(erroExclusao ?? "")}</Alert>}
 
                     <Group justify="flex-end">
-                        <Button variant="default" disabled={excluindo} onClick={() => setConfirmarExclusao(null)}>Cancelar</Button>
-                        <ConfirmacaoExpressiva loading={excluindo} confirmar={() => {if (confirmarExclusao) void excluirConvite(confirmarExclusao);}}>Excluir definitivamente</ConfirmacaoExpressiva>
+                        <Button variant="default" disabled={excluindo} onClick={() => setConfirmarExclusao(null)}>{ui("Cancelar")}</Button>
+                        <ConfirmacaoExpressiva loading={excluindo} confirmar={() => {if (confirmarExclusao) void excluirConvite(confirmarExclusao);}}>{ui("Excluir definitivamente")}</ConfirmacaoExpressiva>
                     </Group>
                 </Stack>
             </Modal>
 
             {carregando && <Loader size="sm"/>}
-            {!carregando && erro && <Alert color="red">{erro}</Alert>}
-            {moderno && <Card withBorder padding="md" className="funilador-filtros-convites"><Group align="end" wrap="wrap"><Select label="Estado" value={filtro} allowDeselect={false} onChange={v=>setFiltro(v ?? "todos")} data={[{value:"todos",label:"Todos"},{value:"pendente",label:"Pendentes válidos"},{value:"utilizado",label:"Utilizados"},{value:"nao_utilizado",label:"Não utilizados"},{value:"expirado",label:"Expirados"},{value:"revogado",label:"Revogados"}]}/><Select label="Ordenação" value={ordem} allowDeselect={false} onChange={v=>setOrdem(v ?? "recentes")} data={[{value:"recentes",label:"Recém-criados primeiro"},{value:"antigos",label:"Mais antigos primeiro"}]}/><Text size="sm" c="dimmed">{visiveis.length} de {convites.length} convites</Text></Group></Card>}
-            {!carregando && !erro && visiveis.length === 0 && <Text c="dimmed">Nenhum convite encontrado</Text>}
+            {!carregando && erro && <Alert color="red">{ui(erro ?? "")}</Alert>}
+            {moderno && <Card withBorder padding="md" className="funilador-filtros-convites"><Group align="end" wrap="wrap"><Select label={ui("Estado")} value={filtro} allowDeselect={false} onChange={v=>setFiltro(v ?? "todos")} data={[{value:"todos",label:ui("Todos")},{value:"pendente",label:ui("Pendentes válidos")},{value:"utilizado",label:ui("Utilizados")},{value:"nao_utilizado",label:ui("Não utilizados")},{value:"expirado",label:ui("Expirados")},{value:"revogado",label:ui("Revogados")}]}/><Select label={ui("Ordenação")} value={ordem} allowDeselect={false} onChange={v=>setOrdem(v ?? "recentes")} data={[{value:"recentes",label:ui("Recém-criados primeiro")},{value:"antigos",label:ui("Mais antigos primeiro")}]}/><Text size="sm" c="dimmed">{visiveis.length} {ui("de")}{" "}{convites.length} {ui("convites")}</Text></Group></Card>}
+            {!carregando && !erro && visiveis.length === 0 && <Text c="dimmed">{ui("Nenhum convite encontrado")}</Text>}
 
             {!carregando && !erro && <TransicaoConteudo identidade={visiveis.map(c=>c.id).join("|")} className={moderno ? "funilador-grade-convites" : "funilador-transicao-conteudo"}>{visiveis.map((convite) => (
                 <Card key={convite.id} withBorder padding="md" className="funilador-convite-registro" data-ex-estado={convite.estado}>
@@ -296,26 +303,27 @@ export function Convites() {
 
                         <Group justify="space-between" align="start" className="funilador-convite-topo"><IconeModerno nome="convites" tamanho={22}/>
                             <Stack gap={4} style={{minWidth: 0}}>
-                                <Text fw={600}>{convite.clienteAceitouNome ?? convite.clienteNome ?? "Convite livre — novo cliente"}</Text>
-                                {convite.usadoEm && <Text size="xs" c="dimmed">Utilizado em: {new Date(convite.usadoEm).toLocaleString("pt-BR")}</Text>}
-                                {convite.usadoPorEmail && <Text size="xs" c="dimmed">E-mail utilizado: {convite.usadoPorEmail}</Text>}
-                                {convite.revogadoEm && <Text size="xs" c="dimmed">Revogado em: {new Date(convite.revogadoEm).toLocaleString("pt-BR")}</Text>}
-                                <Text size="xs" c="dimmed">Criado em: {new Date(convite.criadoEm).toLocaleString("pt-BR")}</Text>
-                                <Text size="xs" c="dimmed">Expira em: {new Date(convite.expiraEm).toLocaleString("pt-BR")}</Text>
+                                <Text fw={600}>{convite.clienteAceitouNome ?? convite.clienteNome ?? ui("Convite livre — novo cliente")}</Text>
+                                {convite.usadoEm && <Text size="xs" c="dimmed">{ui("Utilizado em:")}{" "}{new Date(convite.usadoEm).toLocaleString("pt-BR")}</Text>}
+                                {convite.usadoPorEmail && <Text size="xs" c="dimmed">{ui("E-mail utilizado:")}{" "}{convite.usadoPorEmail}</Text>}
+                                {convite.revogadoEm && <Text size="xs" c="dimmed">{ui("Revogado em:")}{" "}{new Date(convite.revogadoEm).toLocaleString("pt-BR")}</Text>}
+                                <Text size="xs" c="dimmed">{ui("Idioma inicial do convite")}: {convite.idiomaInicial === "en" ? "English" : "Português (Brasil)"}</Text>
+                                <Text size="xs" c="dimmed">{ui("Criado em:")}{" "}{new Date(convite.criadoEm).toLocaleString("pt-BR")}</Text>
+                                <Text size="xs" c="dimmed">{ui("Expira em:")}{" "}{new Date(convite.expiraEm).toLocaleString("pt-BR")}</Text>
                             </Stack>
-                            <Badge color={coresEstado[convite.estado]}>{convite.estado.replaceAll("_"," ")}</Badge>
+                            <Badge color={coresEstado[convite.estado]}>{ui(({pendente:"Pendente", utilizado:"Utilizado", revogado:"Revogado", expirado:"Expirado"} as const)[convite.estado])}</Badge>
                         </Group>
 
 
                         <Group justify="flex-end">
                             {convite.estado === "pendente" && (
                                 <>
-                                    {convite.token && <Button size="xs" variant="light" onClick={() => {if (convite.token) void copiarLink(convite.token);}}>Copiar link</Button>}
-                                    <Button color="red" variant="subtle" size="xs" onClick={() => {setErroRevogacao(null); setConfirmarRevogacao(convite.id);}}>Revogar</Button>
+                                    {convite.token && <Button size="xs" variant="light" onClick={() => {if (convite.token) void copiarLink(convite.token);}}>{ui("Copiar link")}</Button>}
+                                    <Button color="red" variant="subtle" size="xs" onClick={() => {setErroRevogacao(null); setConfirmarRevogacao(convite.id);}}>{ui("Revogar")}</Button>
                                 </>
                             )}
 
-                            <Button color="red" variant="outline" size="xs" onClick={() => {setErroExclusao(null); setConfirmarExclusao(convite.id);}}>Excluir</Button>
+                            <Button color="red" variant="outline" size="xs" onClick={() => {setErroExclusao(null); setConfirmarExclusao(convite.id);}}>{ui("Excluir")}</Button>
                         </Group>
 
                         

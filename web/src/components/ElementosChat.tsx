@@ -1,3 +1,4 @@
+import { useInterface } from "../i18n/interface";
 import { SegmentedControl } from "@mantine/core";
 import { useAparencia, useExpressivo } from "../lib/contextoAparencia";
 import { IconMessageCircle, IconFolder, IconUser, IconSearch, IconArrowDown, IconChecks, IconFilePlus, IconEyeOff, IconEye, IconArchive, IconRestore, IconEdit, IconDotsVertical, IconPlus } from "@tabler/icons-react";
@@ -37,15 +38,16 @@ export function IconeChat({nome, tamanho = 16}: {nome: keyof typeof caminhos; ta
 type OpcaoFiltro = {label: string; value: string; quantidade: number};
 
 export function FiltroConversas({opcoes, value, onChange, disabled}: {opcoes: OpcaoFiltro[]; value: string; onChange: (valor: string) => void; disabled?: boolean}) {
+    const ui = useInterface();
     const {ref, width} = useElementSize<HTMLDivElement>();
     const vertical = width > 0 && width < (opcoes.length === 3 ? 210 : 146);
     const temContagem = opcoes.some(opcao => opcao.quantidade > 0);
     return <div ref={ref} className={chat.filtros}>
-        <SegmentedControl fullWidth size="xs" aria-label="Filtrar conversas" orientation={vertical ? "vertical" : "horizontal"} value={value} onChange={onChange} disabled={disabled}
+        <SegmentedControl fullWidth size="xs" aria-label={ui("Filtrar conversas")} orientation={vertical ? "vertical" : "horizontal"} value={value} onChange={onChange} disabled={disabled}
             data={opcoes.map(opcao => ({
                 value: opcao.value,
                 label: <span className={chat.filtroConteudo}>
-                    <span>{opcao.label}</span>
+                    <span>{ui(opcao.label)}</span>
                     {temContagem && <span className={chat.filtroContagem} aria-hidden={opcao.quantidade === 0 ? true : undefined}>{opcao.quantidade > 0 ? `(${opcao.quantidade})` : "\u00a0"}</span>}
                 </span>,
             }))}/>

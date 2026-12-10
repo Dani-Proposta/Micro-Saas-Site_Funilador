@@ -1,3 +1,4 @@
+import { textoInterface } from "../i18n/interface";
 import { notifications } from "@mantine/notifications";
 import type { ReactNode } from "react";
 
@@ -21,15 +22,15 @@ function icone(tipo: Exclude<TipoToast, "carregando">) {
 
 function opcoes(tipo: TipoToast, dados: ToastDados) {
     return {
-        title: dados.titulo,
-        message: dados.mensagem,
+        title: textoInterface(dados.titulo),
+        message: typeof dados.mensagem === "string" ? textoInterface(dados.mensagem) : dados.mensagem,
         color: dados.cor ?? cores[tipo],
         loading: tipo === "carregando",
         icon: tipo === "carregando" ? undefined : icone(tipo),
         autoClose: dados.duracao ?? duracoes[tipo],
         withCloseButton: true,
         withBorder: true,
-        closeButtonProps: {"aria-label":"Fechar notificação"},
+        closeButtonProps: {"aria-label":textoInterface("Fechar notificação")},
         className: "funilador-toast",
         role: tipo === "erro" || tipo === "aviso" ? "alert" as const : "status" as const,
     };

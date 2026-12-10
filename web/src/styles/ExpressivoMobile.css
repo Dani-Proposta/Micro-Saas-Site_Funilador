@@ -299,6 +299,8 @@ html[data-funilador-expressivo-mobile="true"] .ex-preferencias {background:linea
  html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .ex-conta-ramificada .mantine-Menu-item {animation:ex-branch .32s var(--ex-ease) both;}
  html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .ex-conta-ramificada .mantine-Menu-item:nth-of-type(2) {animation-delay:.065s;}
  html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .ex-conta-ramificada .mantine-Menu-item:nth-of-type(3) {animation-delay:.13s;}
+ html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .ex-conta-ramificada .mantine-Menu-item:nth-of-type(4) {animation-delay:.195s;}
+ html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .ex-conta-ramificada .mantine-Menu-item:nth-of-type(5) {animation-delay:.26s;}
 }
 @media(max-width:47.99em) {
  html[data-funilador-expressivo-mobile="true"][data-funilador-paleta="floresta"] {--ex-c:var(--mantine-color-teal-5);}
@@ -660,6 +662,8 @@ html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="red
 html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .funilador-conta-acoes > button {animation:ex-branch .35s var(--ex-ease) both;}
 html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .funilador-conta-acoes > button:nth-of-type(2) {animation-delay:.07s;}
 html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .funilador-conta-acoes > button:nth-of-type(3) {animation-delay:.14s;}
+html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .funilador-conta-acoes > button:nth-of-type(4) {animation-delay:.21s;}
+html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) .funilador-conta-acoes > button:nth-of-type(5) {animation-delay:.28s;}
 html[data-funilador-expressivo-mobile="true"]:not([data-funilador-movimento="reduzido"]) :is(.ex-trajetoria-item,.ex-cliente-card,.funilador-cartao-moderno):active {box-shadow:inset 0 0 30px -10px var(--ex-a);}
 }
 @keyframes ex-mobile-float {50%{box-shadow:0 6px 35px -2px var(--ex-a);}}

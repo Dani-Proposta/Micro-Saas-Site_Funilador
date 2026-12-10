@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { AssinaturaAteliezinho } from "./components/AssinaturaAteliezinho";
 import { NavegacaoExpressiva } from "./components/expressivo/NavegacaoExpressiva";
 import { useAnimacaoConteudo } from "./hooks/useInteracaoModerna";
@@ -33,6 +34,7 @@ const Mensagens = lazy(() => import("./pages/Mensagens").then(m => ({default: m.
 const Financeiro = lazy(() => import("./pages/Financeiro").then(m => ({default: m.Financeiro})));
 
 function PainelAdmin() {
+    const {t} = useTranslation("shell");
   //constantes importantes lmao
 
   const [opened, { toggle, close, open }] = useDisclosure(false);
@@ -53,11 +55,11 @@ function PainelAdmin() {
   const mensagensNaoLidas = useMensagensNaoLidas("admin", adminAutenticado, sessao?.user.id);
 
   if (isPending) {
-    return (<Carregamento tipo="sessao" texto="Verificando sessão..."/>);
+    return (<Carregamento tipo="sessao" texto={t("checkingSession")}/>);
   }
 
   if (error) {
-    return <Text>Não foi possível verificar sua sessão.</Text>;
+    return <Text>{t("sessionError")}</Text>;
   }
 
 
@@ -76,7 +78,7 @@ function PainelAdmin() {
     if (!papeis.includes("admin")) {
         if (papeis.includes("user")) return <Navigate to="/portal" replace/>;
 
-        return <Text>Você não tem acesso ao painel administrativo.</Text>;
+        return <Text>{t("adminDenied")}</Text>;
     }
 
   async function sair(){
@@ -111,7 +113,7 @@ function PainelAdmin() {
       <AppShell.Header className={classes.header}>
         <div className={classes.headerInner}>
           <Group gap="xs" wrap="nowrap" className={classes.headerIdentity}>
-            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label="Menu de navegação" aria-expanded={opened} aria-haspopup={moderno ? "dialog" : undefined}/>
+            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label={t("navMenu")} aria-expanded={opened} aria-haspopup={moderno ? "dialog" : undefined}/>
             <MarcaPainel lado="admin"/><NavegacaoExpressiva lado="admin" naoLidas={mensagensNaoLidas} local="header" foco={foco}/>
           </Group>
           <Group gap="xs" wrap="nowrap" className={classes.headerActions}>
@@ -127,7 +129,7 @@ function PainelAdmin() {
 
       <NavegacaoExpressiva lado="admin" naoLidas={mensagensNaoLidas} local="dock" foco={foco}/>
       <AppShell.Main ref={mainRef} className={classes.main}>
-        <Suspense fallback={<Carregamento texto="Carregando página..."/>}>
+        <Suspense fallback={<Carregamento texto={t("loadingPage")}/>}>
         <Routes>
           <Route path="/" element={<Dashboard mensagensNaoLidas={mensagensNaoLidas}/> } />
           <Route path="/login" element={<Login />} />
@@ -148,8 +150,9 @@ function PainelAdmin() {
 }
 
 function App() {
+    const {t} = useTranslation("shell");
     return (
-        <Suspense fallback={<Carregamento tipo="sessao" texto="Carregando página..."/>}>
+        <Suspense fallback={<Carregamento tipo="sessao" texto={t("loadingPage")}/>}>
         <Routes>
             <Route path="/redefinir" element={<RedefinirSenha/>}/>
             <Route path="/convite/:token" element={<AceitarConvite/>}/>

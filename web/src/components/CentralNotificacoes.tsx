@@ -1,3 +1,5 @@
+import { tituloNotificacao, resumoNotificacao } from "../i18n/notificacoes";
+import { useInterface, textoInterface } from "../i18n/interface";
 import { LinhaDeslizante } from "./expressivo/LinhaDeslizante";
 import { apiFetch } from "../lib/api-fetch";
 import { detectarNovidades, detectarUrgencias, type ReferenciaAvisos } from "../lib/avisosRecebidos";
@@ -82,6 +84,7 @@ const alertas = [
 ];
 
 export function CentralNotificacoes({lado}: {lado: "admin" | "cliente"}) {
+    const ui = useInterface();
     const navigate = useNavigate();
     const {aparencia} = useAparencia();
     const expressivo = useExpressivo();
@@ -128,7 +131,7 @@ export function CentralNotificacoes({lado}: {lado: "admin" | "cliente"}) {
                 const {referencia,novos}=detectarUrgencias(referenciaUrgencias.current,dados);
                 referenciaUrgencias.current=referencia;
                 setPendencias(dados); setErroPendencias(false);
-                if(novos.length) toast.mostrar("aviso",{cor:"red",titulo:"Atenção imediata",duracao:12000,mensagem:<Stack gap={4}><Text size="sm">{novos.length===1 ? `${novos[0].titulo} · ${novos[0].categoria==="pagamento_atrasado" ? "Pagamento atrasado" : "Entrega atrasada"}` : `${novos.length} pendências urgentes identificadas.`}</Text><Button color="red" variant="light" size="compact-sm" onClick={()=>abrirAvisos("pendencias")}>Ver pendências</Button></Stack>});
+                if(novos.length) toast.mostrar("aviso",{cor:"red",titulo:"Atenção imediata",duracao:12000,mensagem:<Stack gap={4}><Text size="sm">{novos.length===1 ? `${novos[0].titulo} · ${textoInterface(novos[0].categoria==="pagamento_atrasado" ? "Pagamento atrasado" : "Entrega atrasada")}` : `${novos.length} ${textoInterface("pendências urgentes identificadas.")}`}</Text><Button color="red" variant="light" size="compact-sm" onClick={()=>abrirAvisos("pendencias")}>{textoInterface("Ver pendências")}</Button></Stack>});
             }
         } catch {if (!signal.aborted) setErroPendencias(true);} finally {if (!signal.aborted) setConsultandoPendencias(false);}
     },[lado,abrirAvisos]);
@@ -160,7 +163,7 @@ export function CentralNotificacoes({lado}: {lado: "admin" | "cliente"}) {
             if(novos.length) {
                 const importante=novos.some(n=>n.prioridade==="importante");
                 const titulo=novos.length===1 ? (novos[0].tipo==="mensagem"?"Nova mensagem":"Nova notificação") : "Novas notificações";
-                toast.mostrar(importante?"aviso":"info",{titulo,duracao:importante?10000:7000,mensagem:<Stack gap={4}><Text size="sm">{novos.length===1?novos[0].titulo:`${novos.length} grupos com novidades.`}</Text><Button size="compact-sm" variant="light" onClick={()=>abrirAvisos("eventos")}>Ver notificações</Button></Stack>});
+                toast.mostrar(importante?"aviso":"info",{titulo,duracao:importante?10000:7000,mensagem:<Stack gap={4}><Text size="sm">{novos.length===1?tituloNotificacao(novos[0], textoInterface):`${novos.length} ${textoInterface("grupos com novidades.")}`}</Text><Button size="compact-sm" variant="light" onClick={()=>abrirAvisos("eventos")}>{textoInterface("Ver notificações")}</Button></Stack>});
             }
             if (infinito) {
                 // A API ordena por prioridade e data; releia as páginas já abertas para
@@ -306,7 +309,7 @@ export function CentralNotificacoes({lado}: {lado: "admin" | "cliente"}) {
     // Se a janela mudar de tamanho, não mantenha a paginação acumulada no desktop.
     useEffect(() => {ultimoPedido.current = -1;},[infinito]);
     const gatilho = (
-        <ActionIcon size={44} className={classes.bell} variant="subtle" aria-label={`Notificações: ${total} não lidas; ${categoriasAtivas.length} categorias de pendências ativas`} aria-expanded={aberta} onClick={() => alterarAbertura(!aberta)}>
+        <ActionIcon size={44} className={classes.bell} variant="subtle" aria-label={`${ui("Notificações:")} ${total} ${ui("não lidas")}; ${categoriasAtivas.length} ${ui("categorias de pendências ativas")}`} aria-expanded={aberta} onClick={() => alterarAbertura(!aberta)}>
             <Indicator disabled={total === 0 && !categoriasAtivas.length} label={total > 99 ? "99+" : total || "!"} size={17} color={urgentes || !categoriasAtivas.length ? "red" : "orange"} offset={4}>
                 {modernoDesktop ? <IconBell size={22} stroke={1.8} aria-hidden="true"/> : <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>}
             </Indicator>
@@ -314,41 +317,41 @@ export function CentralNotificacoes({lado}: {lado: "admin" | "cliente"}) {
     );
     const lista = (<TransicaoConteudo identidade={infinito ? secaoRapida : `${secaoRapida}-${pagina}`}><Stack gap={4} className={visual.lista}>
                     {mostrarPendencias && (infinito || pagina === 0 || (modernoDesktop && secaoRapida === "pendencias")) && categoriasAtivas.length > 0 && <>
-                        <Text size="xs" fw={700} c="dimmed" className={visual.secao}>PENDÊNCIAS ATIVAS</Text>
+                        <Text size="xs" fw={700} c="dimmed" className={visual.secao}>{ui("Pendências ativas").toUpperCase()}</Text>
                         {categoriasAtivas.map(a => {
                             const itens = pendencias.filter(p=>p.categoria===a.id);
                             return <Box key={a.id} p="xs" className={`${chat.pendencia} ${visual.pendencia}`} data-urgente={a.urgente} data-categoria={a.id}>
                                 <Group justify="space-between" gap="xs" wrap="wrap">
-                                    <Group gap={8} wrap="nowrap" className={visual.tituloPendencia}>{comIcones && <span className={visual.icone}><IconeNotificacao tipo={iconePendencia(a.id)} moderno={modernoDesktop}/></span>}<Text size="sm" fw={600} c={a.urgente?"red":"orange"}>{a.nome} · {itens[0].total}</Text></Group>
-                                    <Badge color={a.urgente?"red":"orange"} variant={minimalista ? "outline" : undefined} size="xs">{a.urgente?"Urgente":"Importante"}</Badge>
+                                    <Group gap={8} wrap="nowrap" className={visual.tituloPendencia}>{comIcones && <span className={visual.icone}><IconeNotificacao tipo={iconePendencia(a.id)} moderno={modernoDesktop}/></span>}<Text size="sm" fw={600} c={a.urgente?"red":"orange"}>{ui(a.nome)} · {itens[0].total}</Text></Group>
+                                    <Badge color={a.urgente?"red":"orange"} variant={minimalista ? "outline" : undefined} size="xs">{a.urgente?ui("Urgente"):ui("Importante")}</Badge>
                                 </Group>
                                 {itens[0].totalValor !== null && <Text size="sm" fw={600}>{formatarValor(itens[0].totalValor)}</Text>}
                                 {itens.slice(0,2).map((p,i)=><UnstyledButton key={i} w="100%" py={4} className={visual.linkPendencia} onClick={()=>abrirPendencia(p)}>{modernoDesktop ? <Group justify="space-between" wrap="nowrap" gap={4}><Text size="sm" lineClamp={1}>{p.titulo}</Text><IconChevronRight size={15} aria-hidden="true"/></Group> : <Text size="sm" lineClamp={1}>{p.titulo} ›</Text>}<Text size="xs" c="dimmed" lineClamp={1}>{p.subtitulo}</Text></UnstyledButton>)}
-                                {itens[0].total > 2 && <Button size="compact-xs" variant="subtle" onClick={()=>{navigate(lado === "admin"?"/":"/portal");alterarAbertura(false);}}>Ver todas no Dashboard</Button>}
+                                {itens[0].total > 2 && <Button size="compact-xs" variant="subtle" onClick={()=>{navigate(lado === "admin"?"/":"/portal");alterarAbertura(false);}}>{ui("Ver todas no Dashboard")}</Button>}
                             </Box>;
                         })}
-                        <Text size="xs" c="dimmed">Resolva a pendência para retirar o alerta.</Text>
+                        <Text size="xs" c="dimmed">{ui("Resolva a pendência para retirar o alerta.")}</Text>
                     </>}
-                    {mostrarPendencias && erroPendencias && <Text size="xs" c="red">Não foi possível atualizar os alertas ativos.</Text>}
-                    {modernoDesktop && secaoRapida === "pendencias" && !categoriasAtivas.length && !erroPendencias && <Text size="sm" c="dimmed" ta="center" py="lg">Nenhuma pendência ativa.</Text>}
+                    {mostrarPendencias && erroPendencias && <Text size="xs" c="red">{ui("Não foi possível atualizar os alertas ativos.")}</Text>}
+                    {modernoDesktop && secaoRapida === "pendencias" && !categoriasAtivas.length && !erroPendencias && <Text size="sm" c="dimmed" ta="center" py="lg">{ui("Nenhuma pendência ativa.")}</Text>}
                     {mostrarEventos && <>
-                    <Text size="xs" fw={700} c="dimmed" mt="xs" className={visual.secao}>NOTIFICAÇÕES</Text>
+                    <Text size="xs" fw={700} c="dimmed" mt="xs" className={visual.secao}>{ui("Notificações").toUpperCase()}</Text>
                     {paginaAtual && paginaAtual.itens.length === 0 && (comIcones ? <Stack align="center" gap={6} className={visual.vazio}>
                         <span className={visual.icone}><IconeNotificacao tipo={pagina === 0 && !categoriasAtivas.length && !erroPendencias ? "pronto" : "sino"} tamanho={22}/></span>
-                        <Text size="sm" fw={600} ta="center">{pagina === 0 ? "Nenhuma notificação" : "Nenhum registro nesta página"}</Text>
-                        <Text size="xs" c="dimmed" ta="center">{pagina === 0 && categoriasAtivas.length ? "As pendências ativas continuam acima." : "Novas notificações aparecerão aqui."}</Text>
-                    </Stack> : <Text size="sm" c="dimmed">Nenhuma notificação nesta página.</Text>)}
+                        <Text size="sm" fw={600} ta="center">{pagina === 0 ? ui("Nenhuma notificação") : ui("Nenhum registro nesta página")}</Text>
+                        <Text size="xs" c="dimmed" ta="center">{pagina === 0 && categoriasAtivas.length ? ui("As pendências ativas continuam acima.") : ui("Novas notificações aparecerão aqui.")}</Text>
+                    </Stack> : <Text size="sm" c="dimmed">{ui("Nenhuma notificação nesta página.")}</Text>)}
                     {paginaAtual?.itens.map(n => (
-                        <EntradaNotificacao key={n.id} animar={expressivo&&!reduzirMovimento}><LinhaDeslizante abrir={()=>void marcar(n)} acao={()=>void dispensar(n)} rotulo="Dispensar" disabled={ocupada}><UnstyledButton disabled={ocupada} onClick={() => void marcar(n)} p="xs" w="100%" bg={n.quantidade ? "var(--mantine-color-default-hover)" : undefined} className={`${chat.evento} ${visual.evento}`} data-nova={n.quantidade > 0} data-importante={n.prioridade === "importante"} style={{cursor: ocupada ? "wait" : "pointer"}}>
+                        <EntradaNotificacao key={n.id} animar={expressivo&&!reduzirMovimento}><LinhaDeslizante abrir={()=>void marcar(n)} acao={()=>void dispensar(n)} rotulo={ui("Dispensar")} disabled={ocupada}><UnstyledButton disabled={ocupada} onClick={() => void marcar(n)} p="xs" w="100%" bg={n.quantidade ? "var(--mantine-color-default-hover)" : undefined} className={`${chat.evento} ${visual.evento}`} data-nova={n.quantidade > 0} data-importante={n.prioridade === "importante"} style={{cursor: ocupada ? "wait" : "pointer"}}>
                             <Group align="flex-start" justify="space-between" wrap="nowrap" gap="xs">
                                 {comIcones && <span className={visual.icone}><IconeNotificacao tipo={n.tipo} moderno={modernoDesktop}/></span>}
                                 <Box miw={0} flex={1}>
-                                    {n.prioridade === "importante" && <Badge color="orange" variant={minimalista ? "outline" : undefined} size="xs">Importante</Badge>}
-                                    <Text size="xs" c="dimmed">{rotulos[n.tipo]} · {new Date(n.criadaEm).toLocaleString("pt-BR")}</Text>
-                                    <Text size="sm" fw={n.quantidade ? 700 : 500} lineClamp={2} style={{overflowWrap: "anywhere"}}>{n.titulo}</Text>
-                                    <Text size="xs" c="dimmed" lineClamp={2} style={{overflowWrap: "anywhere"}}>{n.resumo}</Text>
+                                    {n.prioridade === "importante" && <Badge color="orange" variant={minimalista ? "outline" : undefined} size="xs">{ui("Importante")}</Badge>}
+                                    <Text size="xs" c="dimmed">{ui(rotulos[n.tipo])} · {new Date(n.criadaEm).toLocaleString("pt-BR")}</Text>
+                                    <Text size="sm" fw={n.quantidade ? 700 : 500} lineClamp={2} style={{overflowWrap: "anywhere"}}>{tituloNotificacao(n, ui)}</Text>
+                                    <Text size="xs" c="dimmed" lineClamp={2} style={{overflowWrap: "anywhere"}}>{resumoNotificacao(n, ui)}</Text>
                                 </Box>
-                                {n.quantidade > 0 && (minimalista ? <span className={visual.naoLida} aria-label={`${n.quantidade} não lida(s)`}><i aria-hidden="true"/>{n.quantidade > 1 ? n.quantidade : "Nova"}</span> : <Badge color="red" size="sm">{n.quantidade > 1 || n.tipo === "mensagem" ? n.quantidade : "Nova"}</Badge>)}
+                                {n.quantidade > 0 && (minimalista ? <span className={visual.naoLida} aria-label={`${n.quantidade} ${ui("não lida(s)")}`}><i aria-hidden="true"/>{n.quantidade > 1 ? n.quantidade : ui("Nova")}</span> : <Badge color="red" size="sm">{n.quantidade > 1 || n.tipo === "mensagem" ? n.quantidade : ui("Nova")}</Badge>)}
                                 {modernoDesktop ? <IconChevronRight size={16} aria-hidden="true"/> : <Text c="dimmed" aria-hidden="true">›</Text>}
                             </Group>
                         </UnstyledButton></LinhaDeslizante></EntradaNotificacao>
@@ -357,32 +360,32 @@ export function CentralNotificacoes({lado}: {lado: "admin" | "cliente"}) {
                 </Stack></TransicaoConteudo>);
     const conteudo = (
         <Stack gap="sm" className={`${chat.notificacoes} ${visual.central}`}>
-            {!mobile && (comIcones ? <Group gap={8} wrap="nowrap"><span className={visual.icone}><IconeNotificacao tipo="sino" moderno={modernoDesktop}/></span><Text fw={700}>Notificações</Text>{modernoDesktop && <ActionIcon ml="auto" variant="subtle" aria-label="Atualizar notificações e pendências" title="Atualizar" loading={consultandoPendencias || consultandoEventos} disabled={ocupada} onClick={()=>{atualizar();atualizarPendencias();}}><IconRefresh size={18}/></ActionIcon>}</Group> : <Text fw={700}>Notificações</Text>)}
-            {mobile && modernoDesktop && <Group justify="flex-end"><Button size="xs" variant="subtle" className="funilador-atualizar" loading={consultandoPendencias || consultandoEventos} disabled={ocupada} leftSection={<IconRefresh size={18}/>} onClick={()=>{ultimoPedido.current=-1;if(infinito && pagina!==0)setPagina(0);else atualizar();atualizarPendencias();}}>Atualizar</Button></Group>}
-            <Text size="xs" c="dimmed" aria-live="polite">{!resumo ? (erro ? "Resumo indisponível" : "Consultando notificações...") : total ? `${total} ${total === 1 ? "grupo não lido" : "grupos não lidos"}` : "Nenhuma notificação não lida"}</Text>
+            {!mobile && (comIcones ? <Group gap={8} wrap="nowrap"><span className={visual.icone}><IconeNotificacao tipo="sino" moderno={modernoDesktop}/></span><Text fw={700}>{ui("Notificações")}</Text>{modernoDesktop && <ActionIcon ml="auto" variant="subtle" aria-label={ui("Atualizar notificações e pendências")} title={ui("Atualizar")} loading={consultandoPendencias || consultandoEventos} disabled={ocupada} onClick={()=>{atualizar();atualizarPendencias();}}><IconRefresh size={18}/></ActionIcon>}</Group> : <Text fw={700}>{ui("Notificações")}</Text>)}
+            {mobile && modernoDesktop && <Group justify="flex-end"><Button size="xs" variant="subtle" className="funilador-atualizar" loading={consultandoPendencias || consultandoEventos} disabled={ocupada} leftSection={<IconRefresh size={18}/>} onClick={()=>{ultimoPedido.current=-1;if(infinito && pagina!==0)setPagina(0);else atualizar();atualizarPendencias();}}>{ui("Atualizar")}</Button></Group>}
+            <Text size="xs" c="dimmed" aria-live="polite">{!resumo ? (erro ? ui("Resumo indisponível") : ui("Consultando notificações...")) : total ? `${total} ${ui(total === 1 ? "grupo não lido" : "grupos não lidos")}` : ui("Nenhuma notificação não lida")}</Text>
             <Group justify="space-between" gap="xs" wrap="wrap" className={visual.ferramentas}>
-                <Button size="compact-xs" variant="subtle" leftSection={modernoDesktop ? <IconChecks size={15}/> : undefined} disabled={!total || ocupada} onClick={() => void marcar()}>Marcar todas como lidas</Button>
-                <Button size="compact-xs" color="red" variant="subtle" leftSection={modernoDesktop ? <IconTrash size={15}/> : undefined} disabled={!resumo?.totalGrupos || ocupada} onClick={() => setConfirmarLimpeza(true)}>Limpar todas</Button>
+                <Button size="compact-xs" variant="subtle" leftSection={modernoDesktop ? <IconChecks size={15}/> : undefined} disabled={!total || ocupada} onClick={() => void marcar()}>{ui("Marcar todas como lidas")}</Button>
+                <Button size="compact-xs" color="red" variant="subtle" leftSection={modernoDesktop ? <IconTrash size={15}/> : undefined} disabled={!resumo?.totalGrupos || ocupada} onClick={() => setConfirmarLimpeza(true)}>{ui("Limpar todas")}</Button>
             </Group>
-            {confirmarLimpeza && <Alert color="red" title="Limpar todas as notificações?">
-                <Text size="sm">Isso remove as notificações, incluindo as não lidas.</Text>
+            {confirmarLimpeza && <Alert color="red" title={ui("Limpar todas as notificações?")}>
+                <Text size="sm">{ui("Isso remove as notificações, incluindo as não lidas.")}</Text>
                 <Group justify="flex-end" mt="xs" gap="xs">
-                    <Button size="compact-xs" variant="default" disabled={ocupada} onClick={() => setConfirmarLimpeza(false)}>Cancelar</Button>
-                    <Button size="compact-xs" color="red" loading={ocupada} onClick={() => void limpar()}>Confirmar limpeza</Button>
+                    <Button size="compact-xs" variant="default" disabled={ocupada} onClick={() => setConfirmarLimpeza(false)}>{ui("Cancelar")}</Button>
+                    <Button size="compact-xs" color="red" loading={ocupada} onClick={() => void limpar()}>{ui("Confirmar limpeza")}</Button>
                 </Group>
             </Alert>}
-            {erro && <Alert color="red" title="Notificações">{erro}<Button size="compact-xs" variant="subtle" onClick={atualizar}>Tentar novamente</Button></Alert>}
-            {modernoDesktop && <SegmentedControl fullWidth size="xs" aria-label="Exibir seção de notificações" value={secaoRapida} onChange={setSecaoRapida} data={[{label:"Tudo",value:"todas"},{label:`Pendências (${categoriasAtivas.length})`,value:"pendencias"},{label:`Notificações (${total})`,value:"eventos"}]}/>}
-            {mostrarEventos && !paginaAtual && !erro && <Carregamento tipo="compacto" texto="Carregando notificações..."/>}
+            {erro && <Alert color="red" title={ui("Notificações")}>{ui(erro ?? "")}<Button size="compact-xs" variant="subtle" onClick={atualizar}>{ui("Tentar novamente")}</Button></Alert>}
+            {modernoDesktop && <SegmentedControl fullWidth size="xs" aria-label={ui("Exibir seção de notificações")} value={secaoRapida} onChange={setSecaoRapida} data={[{label:ui("Tudo"),value:"todas"},{label:`${ui("Pendências")} (${categoriasAtivas.length})`,value:"pendencias"},{label:`${ui("Notificações")} (${total})`,value:"eventos"}]}/>}
+            {mostrarEventos && !paginaAtual && !erro && <Carregamento tipo="compacto" texto={ui("Carregando notificações...")}/>}
 
             {infinito ? <div className="funilador-notificacoes-feed">{lista}</div> : <ScrollArea.Autosize className="funilador-notificacoes-rolagem" mah={mobile ? "calc(100dvh - 210px)" : modernoDesktop ? "min(380px, max(100px, calc(100dvh - 330px)))" : "min(380px, 55dvh)"} offsetScrollbars>{lista}</ScrollArea.Autosize>}
             {infinito && mostrarEventos && resumo && <div ref={sentinela} className="funilador-notificacoes-fim">
-                {consultandoEventos || resumo.pagina !== pagina ? (erro ? <Button variant="light" onClick={atualizar}>Tentar novamente</Button> : <Carregamento tipo="compacto" texto="Carregando notificações..."/>) : temMais ? <Button variant="light" fullWidth disabled={!podeCarregar} onClick={carregarMais}>Carregar mais notificações</Button> : <Text size="xs" c="dimmed" ta="center">Você chegou ao fim das notificações.</Text>}
+                {consultandoEventos || resumo.pagina !== pagina ? (erro ? <Button variant="light" onClick={atualizar}>{ui("Tentar novamente")}</Button> : <Carregamento tipo="compacto" texto={ui("Carregando notificações...")}/>) : temMais ? <Button variant="light" fullWidth disabled={!podeCarregar} onClick={carregarMais}>{ui("Carregar mais notificações")}</Button> : <Text size="xs" c="dimmed" ta="center">{ui("Você chegou ao fim das notificações.")}</Text>}
             </div>}
             {!infinito && mostrarEventos && paginaAtual && <Group justify="space-between" gap="xs" className={visual.paginacao}>
-                <Button size="compact-xs" variant="default" disabled={pagina === 0 || ocupada} onClick={() => {setPagina(p => p - 1);}}>Mais recentes</Button>
-                <Text size="xs" c="dimmed">Página {pagina + 1}</Text>
-                <Button size="compact-xs" variant="default" disabled={(pagina + 1) * 20 >= paginaAtual.totalGrupos || ocupada} onClick={() => {setPagina(p => p + 1);}}>Anteriores</Button>
+                <Button size="compact-xs" variant="default" disabled={pagina === 0 || ocupada} onClick={() => {setPagina(p => p - 1);}}>{ui("Mais recentes")}</Button>
+                <Text size="xs" c="dimmed">{ui("Página")}{" "}{pagina + 1}</Text>
+                <Button size="compact-xs" variant="default" disabled={(pagina + 1) * 20 >= paginaAtual.totalGrupos || ocupada} onClick={() => {setPagina(p => p + 1);}}>{ui("Anteriores")}</Button>
             </Group>}
         </Stack>
     );
@@ -392,7 +395,7 @@ export function CentralNotificacoes({lado}: {lado: "admin" | "cliente"}) {
     if (mobile) return (
         <>
             {gatilho}
-            <Modal opened={aberta} onClose={() => alterarAbertura(false)} title="Notificações" fullScreen classNames={modernoDesktop ? {content:"funilador-notificacoes-mobile",body:"funilador-notificacoes-mobile-corpo"} : undefined} transitionProps={{transition:"fade",duration: reduzirMovimento || !modernoDesktop ? 0 : 240}}>
+            <Modal opened={aberta} onClose={() => alterarAbertura(false)} title={ui("Notificações")} fullScreen classNames={modernoDesktop ? {content:"funilador-notificacoes-mobile",body:"funilador-notificacoes-mobile-corpo"} : undefined} transitionProps={{transition:"fade",duration: reduzirMovimento || !modernoDesktop ? 0 : 240}}>
                 {conteudo}
             </Modal>
         </>

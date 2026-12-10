@@ -1,3 +1,4 @@
+import { useInterface } from "../../i18n/interface";
 import { useEffect, useRef, useState } from "react";
 import { Button, Group } from "@mantine/core";
 import { useExpressivo, useMovimentoReduzido } from "../../lib/contextoAparencia";
@@ -17,9 +18,10 @@ export function EfeitosExpressivos() {
 
 // Mantém confirmação convencional disponível inclusive com teclado ou movimento reduzido.
 export function ConfirmacaoExpressiva({children,confirmar,loading=false}:{children:string;confirmar:()=>void;loading?:boolean}) {
+    const ui = useInterface();
     const expressivo=useExpressivo();const reduzir=useMovimentoReduzido();const [pressionado,setPressionado]=useState(false);const timer=useRef<number|null>(null);
     function cancelar(){if(timer.current!==null)clearTimeout(timer.current);timer.current=null;setPressionado(false);}
     useEffect(()=>{const cancelarAoSair=()=>{if(timer.current!==null){clearTimeout(timer.current);timer.current=null;setPressionado(false);}};window.addEventListener("blur",cancelarAoSair);return()=>{window.removeEventListener("blur",cancelarAoSair);if(timer.current!==null)clearTimeout(timer.current);timer.current=null;};},[]);
     if(!expressivo||reduzir)return <Button color="red" loading={loading} onClick={confirmar}>{children}</Button>;
-    return <Group gap="xs" wrap="wrap"><Button type="button" color="red" variant="light" loading={loading} onClick={()=>{cancelar();confirmar();}}>{children}</Button><Button type="button" color="red" loading={loading} className="ex-hold" data-pressionado={pressionado} onPointerDown={e=>{if(!e.isPrimary||e.button!==0||loading||timer.current!==null)return;cancelar();setPressionado(true);timer.current=window.setTimeout(()=>{timer.current=null;setPressionado(false);confirmar();},850);}} onPointerUp={cancelar} onPointerLeave={cancelar} onPointerCancel={cancelar} onBlur={cancelar} onClick={e=>{if(e.detail===0&&!loading){cancelar();confirmar();}}}>Segure para confirmar</Button></Group>;
+    return <Group gap="xs" wrap="wrap"><Button type="button" color="red" variant="light" loading={loading} onClick={()=>{cancelar();confirmar();}}>{children}</Button><Button type="button" color="red" loading={loading} className="ex-hold" data-pressionado={pressionado} onPointerDown={e=>{if(!e.isPrimary||e.button!==0||loading||timer.current!==null)return;cancelar();setPressionado(true);timer.current=window.setTimeout(()=>{timer.current=null;setPressionado(false);confirmar();},850);}} onPointerUp={cancelar} onPointerLeave={cancelar} onPointerCancel={cancelar} onBlur={cancelar} onClick={e=>{if(e.detail===0&&!loading){cancelar();confirmar();}}}>{ui("Segure para confirmar")}</Button></Group>;
 }

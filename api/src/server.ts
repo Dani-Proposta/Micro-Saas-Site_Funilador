@@ -931,6 +931,36 @@ app.get("/api/conta", async (_req, res) => {
     } catch (erro) {responderErroConversa(res, erro);}
 });
 
+// Idioma separado das preferências de aparência. Somente a própria conta.
+function idiomaValido(valor: unknown): valor is "pt-BR" | "en" {
+    return valor === "pt-BR" || valor === "en";
+}
+
+app.get("/api/conta/idioma", async (_req, res) => {
+    try {
+        const usuarioId = res.locals.usuarioId;
+        await carregarConta(pool, usuarioId, res.locals.contaAdmin);
+        const resultado = await pool.query(`SELECT idioma FROM usuarios_configuracoes WHERE usuario_id = $1`, [usuarioId]);
+        res.set("Cache-Control", "no-store").json({idioma: resultado.rows[0]?.idioma ?? "pt-BR", usuarioId});
+    } catch (erro) {responderErroConversa(res, erro);}
+});
+
+app.patch("/api/conta/idioma", async (req, res) => {
+    try {
+        if (!req.is("application/json")) throw new ErroConversa(415, "Envie dados em JSON");
+        const {idioma, usuarioId: esperado} = req.body ?? {};
+        const usuarioId = res.locals.usuarioId;
+        if (!idiomaValido(idioma)) throw new ErroConversa(400, "Idioma inválido.");
+        if (esperado !== usuarioId) throw new ErroConversa(409, "A sessão mudou. Tente novamente.");
+        await transacaoConversa(async db => {
+            await carregarConta(db, usuarioId, res.locals.contaAdmin);
+            await db.query(`INSERT INTO usuarios_configuracoes (usuario_id, idioma) VALUES ($1, $2)
+                ON CONFLICT (usuario_id) DO UPDATE SET idioma = EXCLUDED.idioma`, [usuarioId, idioma]);
+        });
+        res.set("Cache-Control", "no-store").json({idioma, usuarioId});
+    } catch (erro) {responderErroConversa(res, erro);}
+});
+
 //cliente: carregar dados da conta
 app.get("/api/me", (_req, res) => {
     res.json(res.locals.cliente);
@@ -1603,6 +1633,7 @@ app.get("/api/convites", async (req, res) => {
             c.nome AS "clienteNome",
             v.criado_em AS "criadoEm",
             v.expira_em AS "expiraEm",
+            v.idioma_inicial AS "idiomaInicial",
             v.usado_em AS "usadoEm",
             v.revogado_em AS "revogadoEm",
             v.cliente_aceitou_id AS "clienteAceitouId",
@@ -1645,6 +1676,7 @@ app.get("/api/convite/:token", async (req, res) => {
             c.nome AS "clienteNome",
             c.usuario_id AS "usuarioId",
             v.expira_em AS "expiraEm",
+            v.idioma_inicial AS "idiomaInicial",
 
             CASE
             WHEN v.usado_em IS NOT NULL THEN 'utilizado'
@@ -1681,6 +1713,7 @@ app.get("/api/convite/:token", async (req, res) => {
             tipo: convite.clienteId ? "vinculado" : "livre",
             clienteNome: convite.clienteNome,
             expiraEm: convite.expiraEm,
+            idiomaInicial: convite.idiomaInicial,
         });
     } catch (erro) {
         console.error("Erro ao validar convite:", erro);
@@ -2110,6 +2143,11 @@ app.post("/api/convites", async (req, res) => {
     const clienteId = req.body?.clienteId ?? null;
 
     const validadeHoras = req.body?.validadeHoras ?? 48;
+    const idiomaInicial = req.body?.idiomaInicial === undefined ? "pt-BR" : req.body.idiomaInicial;
+    if (!idiomaValido(idiomaInicial)) {
+        res.status(400).json({erro: "Idioma inválido."});
+        return;
+    }
 
     if (![24, 48, 168].includes(validadeHoras)) {
         res.status(400).json({ erro: "Prazo de validade inválido." });
@@ -2152,14 +2190,15 @@ app.post("/api/convites", async (req, res) => {
         const token = randomBytes(32).toString("base64url");
 
         const resultado = await pool.query(
-            `INSERT INTO convites (cliente_id, token, expira_em)
-            VALUES ($1, $2, NOW() + ($3::int * INTERVAL '1 hour'))
+            `INSERT INTO convites (cliente_id, token, expira_em, idioma_inicial)
+            VALUES ($1, $2, NOW() + ($3::int * INTERVAL '1 hour'), $4)
             RETURNING
             id,
             cliente_id AS "clienteId",
             criado_em AS "criadoEm",
-            expira_em AS "expiraEm"`,
-            [clienteId, token, validadeHoras],
+            expira_em AS "expiraEm",
+            idioma_inicial AS "idiomaInicial"`,
+            [clienteId, token, validadeHoras, idiomaInicial],
         );
 
         res.status(201).json({ ...resultado.rows[0], token });
@@ -2172,7 +2211,11 @@ app.post("/api/convites", async (req, res) => {
 //aceitar convite
 app.post("/api/convite/:token/aceitar", async (req, res) => {
     const token = req.params.token;
-    const { nome, email, senha } = req.body ?? {};
+    const { nome, email, senha, idioma } = req.body ?? {};
+    if (idioma !== undefined && !idiomaValido(idioma)) {
+        res.status(400).json({erro: "Idioma inválido."});
+        return;
+    }
 
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
         res.status(404).json({ erro: "Convite não encontrado." });
@@ -2204,8 +2247,8 @@ app.post("/api/convite/:token/aceitar", async (req, res) => {
 
     try {
         await dbCadastro.transaction().execute(async (trx) => {
-            const resultado = await sql<{ id: string; cliente_id: string | null }>`
-                SELECT id, cliente_id
+            const resultado = await sql<{ id: string; cliente_id: string | null; idioma_inicial: "pt-BR" | "en" }>`
+                SELECT id, cliente_id, idioma_inicial
                 FROM convites
                 WHERE token = ${token}
                 AND usado_em IS NULL
@@ -2289,6 +2332,11 @@ app.post("/api/convite/:token/aceitar", async (req, res) => {
 
                 clienteId = novoCliente.rows[0].id;
             }
+
+            // A preferência é gravada na mesma transação que cria e vincula a conta.
+            await sql`INSERT INTO usuarios_configuracoes (usuario_id, idioma)
+                VALUES (${user.id}, ${idioma ?? convite.idioma_inicial})
+                ON CONFLICT (usuario_id) DO UPDATE SET idioma = EXCLUDED.idioma`.execute(trx);
 
             const consumido = await sql`
                 UPDATE convites

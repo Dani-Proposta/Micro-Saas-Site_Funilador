@@ -111,6 +111,8 @@ html[data-funilador-expressivo-desktop="true"] .ex-preferencias {background:line
  html[data-funilador-expressivo-desktop="true"]:not([data-funilador-movimento="reduzido"]) .ex-conta-ramificada .mantine-Menu-item {animation:ex-branch .32s var(--ex-ease) both;}
  html[data-funilador-expressivo-desktop="true"]:not([data-funilador-movimento="reduzido"]) .ex-conta-ramificada .mantine-Menu-item:nth-of-type(2) {animation-delay:.065s;}
  html[data-funilador-expressivo-desktop="true"]:not([data-funilador-movimento="reduzido"]) .ex-conta-ramificada .mantine-Menu-item:nth-of-type(3) {animation-delay:.13s;}
+ html[data-funilador-expressivo-desktop="true"]:not([data-funilador-movimento="reduzido"]) .ex-conta-ramificada .mantine-Menu-item:nth-of-type(4) {animation-delay:.195s;}
+ html[data-funilador-expressivo-desktop="true"]:not([data-funilador-movimento="reduzido"]) .ex-conta-ramificada .mantine-Menu-item:nth-of-type(5) {animation-delay:.26s;}
  html[data-funilador-expressivo-desktop="true"]:not([data-funilador-movimento="reduzido"]) .ex-enviar:active svg {animation:ex-send .35s var(--ex-ease);}
 }
 @keyframes ex-branch {from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:translateX(0)}}

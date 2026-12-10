@@ -1,3 +1,4 @@
+import { useInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { ProgressoModerno, NumeroModerno } from "./InteracaoModerna";
 import { toast } from "../lib/toasts";
@@ -10,17 +11,18 @@ import type { DadosProjeto, DadosProjetoAdmin } from "../lib/comercial";
 
 //dados visíveis ao cliente
 export function ResumoProjeto({projeto}: {projeto: DadosProjeto}) {
+    const ui = useInterface();
     return <Stack gap="sm">
         <SimpleGrid cols={{base: 1, xs: 2}}>
-            <Stack gap={2}><Text size="xs" c="dimmed">Valor acordado</Text><Text fw={500}>{<NumeroModerno valor={projeto.valorAcordado} moeda/>}</Text></Stack>
-            <Stack gap={2}><Text size="xs" c="dimmed">Prazo acordado</Text><Text fw={500}>{formatarPrazo(projeto.prazoAcordado)}</Text></Stack>
+            <Stack gap={2}><Text size="xs" c="dimmed">{ui("Valor acordado")}</Text><Text fw={500}>{<NumeroModerno valor={projeto.valorAcordado} moeda/>}</Text></Stack>
+            <Stack gap={2}><Text size="xs" c="dimmed">{ui("Prazo acordado")}</Text><Text fw={500}>{formatarPrazo(projeto.prazoAcordado)}</Text></Stack>
         </SimpleGrid>
         {projeto.modoProgresso === "manual" ? <>
-            <Group justify="space-between"><Text size="sm">Progresso manual</Text><Text size="sm" c="dimmed">{projeto.progresso == null ? "Não definido" : <NumeroModerno valor={projeto.progresso} percentual/>}</Text></Group>
+            <Group justify="space-between"><Text size="sm">{ui("Progresso manual")}</Text><Text size="sm" c="dimmed">{projeto.progresso == null ? ui("Não definido") : <NumeroModerno valor={projeto.progresso} percentual/>}</Text></Group>
             {projeto.progresso != null && <ProgressoModerno valor={projeto.progresso} cor="violet"/>}
-        </> : <Text size="sm" c="dimmed">Progresso calculado pelos marcos</Text>}
-        <Text size="sm" fw={500}>Tecnologias</Text>
-        {projeto.tecnologias?.length ? <Group gap="xs">{projeto.tecnologias.map(t => <Badge key={t} variant="light" style={{maxWidth: "100%"}}>{t}</Badge>)}</Group> : <Text size="sm" c="dimmed">Não definidas</Text>}
+        </> : <Text size="sm" c="dimmed">{ui("Progresso calculado pelos marcos")}</Text>}
+        <Text size="sm" fw={500}>{ui("Tecnologias")}</Text>
+        {projeto.tecnologias?.length ? <Group gap="xs">{projeto.tecnologias.map(t => <Badge key={t} variant="light" style={{maxWidth: "100%"}}>{t}</Badge>)}</Group> : <Text size="sm" c="dimmed">{ui("Não definidas")}</Text>}
     </Stack>;
 }
 
@@ -29,6 +31,7 @@ type DadosSalvos = DadosProjetoAdmin & {id: string; atualizadaEm: string};
 
 //admin: editar informações do projeto
 export function DadosComerciaisProjeto({projeto, onSalvo}: {projeto: ProjetoAdmin; onSalvo: (dados: DadosSalvos) => void}) {
+    const ui = useInterface();
     const [editando, setEditando] = useState(false);
     const [valor, setValor] = useState("");
     const [prazo, setPrazo] = useState("");
@@ -88,24 +91,24 @@ export function DadosComerciaisProjeto({projeto, onSalvo}: {projeto: ProjetoAdmi
 
     return <Card withBorder padding="sm" className={`${classes.pagina} funilador-projeto-comercial`}>
         <Stack gap="sm">
-            <Group justify="space-between"><Title order={4}>Dados do projeto</Title>{!editando && !projeto.arquivadaEm && <Button size="xs" variant="light" onClick={editar}>Editar dados</Button>}</Group>
+            <Group justify="space-between"><Title order={4}>{ui("Dados do projeto")}</Title>{!editando && !projeto.arquivadaEm && <Button size="xs" variant="light" onClick={editar}>{ui("Editar dados")}</Button>}</Group>
             {editando && !projeto.arquivadaEm ? <>
                 <SimpleGrid cols={{base: 1, xs: 2}}>
-                    <TextInput label="Valor acordado (R$)" placeholder="Ex.: 2500,00" inputMode="decimal" maxLength={13} value={valor} onChange={e => setValor(e.currentTarget.value)} disabled={salvando}/>
-                    <CampoData label="Prazo acordado" value={prazo} onChange={setPrazo} disabled={salvando}/>
-                    <Select label="Modo de progresso" data={[{value: "manual", label: "Manual"}, {value: "marcos", label: "Por marcos"}]} allowDeselect={false} value={modoProgresso} onChange={v => {if (v === "manual" || v === "marcos") setModoProgresso(v);}} disabled={salvando}/>
-                    {modoProgresso === "manual" && <TextInput label="Progresso (%)" inputMode="numeric" maxLength={3} value={progresso} onChange={e => setProgresso(e.currentTarget.value)} disabled={salvando}/>} 
-                    <Select label="Prioridade (interna)" placeholder="Não definida" clearable data={prioridades} value={prioridade} onChange={setPrioridade} disabled={salvando}/>
+                    <TextInput label={ui("Valor acordado (R$)")} placeholder={ui("Ex.: 2500,00")} inputMode="decimal" maxLength={13} value={valor} onChange={e => setValor(e.currentTarget.value)} disabled={salvando}/>
+                    <CampoData label={ui("Prazo acordado")} value={prazo} onChange={setPrazo} disabled={salvando}/>
+                    <Select label={ui("Modo de progresso")} data={[{value: "manual", label: "Manual"}, {value: "marcos", label: ui("Por marcos")}]} allowDeselect={false} value={modoProgresso} onChange={v => {if (v === "manual" || v === "marcos") setModoProgresso(v);}} disabled={salvando}/>
+                    {modoProgresso === "manual" && <TextInput label={ui("Progresso (%)")} inputMode="numeric" maxLength={3} value={progresso} onChange={e => setProgresso(e.currentTarget.value)} disabled={salvando}/>} 
+                    <Select label={ui("Prioridade (interna)")} placeholder={ui("Não definida")} clearable data={prioridades.map(o=>({...o,label:ui(o.label)}))} value={prioridade} onChange={setPrioridade} disabled={salvando}/>
                 </SimpleGrid>
-                <Textarea label="Tecnologias" description="Uma por linha" autosize minRows={2} maxRows={6} value={tecnologias} onChange={e => setTecnologias(e.currentTarget.value)} maxLength={1830} disabled={salvando}/>
-                <Textarea label="Observações internas" description="Só para a administração" autosize minRows={2} maxRows={8} value={observacoes} onChange={e => setObservacoes(e.currentTarget.value)} maxLength={5000} disabled={salvando}/>
-                {erro && <Alert color="red">{erro}</Alert>}
-                <Group justify="flex-end"><Button variant="default" disabled={salvando} onClick={() => setEditando(false)}>Cancelar</Button><Button loading={salvando} onClick={() => void salvar()}>Salvar</Button></Group>
+                <Textarea label={ui("Tecnologias")} description={ui("Uma por linha")} autosize minRows={2} maxRows={6} value={tecnologias} onChange={e => setTecnologias(e.currentTarget.value)} maxLength={1830} disabled={salvando}/>
+                <Textarea label={ui("Observações internas")} description={ui("Só para a administração")} autosize minRows={2} maxRows={8} value={observacoes} onChange={e => setObservacoes(e.currentTarget.value)} maxLength={5000} disabled={salvando}/>
+                {erro && <Alert color="red">{ui(erro ?? "")}</Alert>}
+                <Group justify="flex-end"><Button variant="default" disabled={salvando} onClick={() => setEditando(false)}>{ui("Cancelar")}</Button><Button loading={salvando} onClick={() => void salvar()}>{ui("Salvar")}</Button></Group>
             </> : <>
                 <ResumoProjeto projeto={projeto}/>
-                <Text size="sm">Prioridade (interna): {prioridades.find(p => p.value === projeto.prioridade)?.label ?? "Não definida"}</Text>
-                <Text size="sm" fw={500}>Observações internas</Text>
-                <Text size="sm" c="dimmed" style={{whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}>{projeto.observacoesInternas || "Nenhuma observação"}</Text>
+                <Text size="sm">{ui("Prioridade (interna):")}{" "}{prioridades.find(p => p.value === projeto.prioridade)?.label ?? ui("Não definida")}</Text>
+                <Text size="sm" fw={500}>{ui("Observações internas")}</Text>
+                <Text size="sm" c="dimmed" style={{whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}>{projeto.observacoesInternas || ui("Nenhuma observação")}</Text>
             </>}
         </Stack>
     </Card>;

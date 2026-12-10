@@ -1,3 +1,4 @@
+import { useInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { useExpressivo } from "../lib/contextoAparencia";
 import { ProgressoCartaoAdmin } from "../components/expressivo/ProgressoExpressivo";
@@ -41,6 +42,7 @@ type Cliente = {
 type FiltroProjetos = "ativos" | "arquivados";
 
 export function Projetos() {
+    const ui = useInterface();
     const expressivo=useExpressivo();
 
     const [clientes, setClientes] = useState<Cliente[]>([]);
@@ -239,36 +241,36 @@ export function Projetos() {
     return (
         <Stack gap="md" className={classes.pagina}>
 
-            <CabecalhoModerno titulo="Projetos" descricao="Organize e acompanhe o trabalho em andamento." secao="Área de trabalho" icone="projetos" classeTitulo={estrutura.heading} acoes={<Button size="xs" onClick={() => setModalAberto(true)}>+ Novo projeto</Button>} original={<Group justify="space-between"><Title order={1} className={estrutura.heading}>Projetos</Title><Button size="xs" onClick={() => setModalAberto(true)}>+ Novo projeto</Button></Group>}/>
+            <CabecalhoModerno titulo={ui("Projetos")} descricao={ui("Organize e acompanhe o trabalho em andamento.")} secao={ui("Área de trabalho")} icone="projetos" classeTitulo={estrutura.heading} acoes={<Button size="xs" onClick={() => setModalAberto(true)}>{ui("+ Novo projeto")}</Button>} original={<Group justify="space-between"><Title order={1} className={estrutura.heading}>{ui("Projetos")}</Title><Button size="xs" onClick={() => setModalAberto(true)}>{ui("+ Novo projeto")}</Button></Group>}/>
 
-            {erroStatus && <Alert color="red">{erroStatus}</Alert>}
+            {erroStatus && <Alert color="red">{ui(erroStatus ?? "")}</Alert>}
 
             <FiltrosTrabalho ordem={ordem} onOrdem={setOrdem} onLimpar={limparFiltros} filtrosAtivos={filtrosAtivos} busca={busca} onBusca={setBusca} total={projetos.length} visiveis={projetosVisiveis.length} carregando={carregando || !!erro}>
-            <Select label="Status" value={status} allowDeselect={false} data={[{value: "todos", label: "Todos os status"}, ...statusProjetos]} onChange={valor => setParams(comStatus(params, valor))}/>
-            <Select label="Cliente" value={clienteFiltro} allowDeselect={false} searchable data={[{value:"todos",label:"Todos os clientes"}, ...clientes.map(c=>({value:c.id,label:c.nome}))]} onChange={v=>setClienteFiltro(v ?? "todos")}/>
+            <Select label="Status" value={status} allowDeselect={false} data={[{value: "todos", label: ui("Todos os status")}, ...statusProjetos.map(o=>({...o,label:ui(o.label)}))]} onChange={valor => setParams(comStatus(params, valor))}/>
+            <Select label={ui("Cliente")} value={clienteFiltro} allowDeselect={false} searchable data={[{value:"todos",label:ui("Todos os clientes")}, ...clientes.map(c=>({value:c.id,label:c.nome}))]} onChange={v=>setClienteFiltro(v ?? "todos")}/>
             </FiltrosTrabalho>
-            <SegmentoModerno value={filtro} onChange={(valor) => { if (valor === "ativos" || valor === "arquivados") setFiltro(valor);}} data={[{ value: "ativos", label: <span className="funilador-segmento-label"><IconeModerno nome="projetos" tamanho={17}/>Ativos</span> },{ value: "arquivados", label: <span className="funilador-segmento-label"><IconeModerno nome="calendario" tamanho={17}/>Arquivados</span> },]}/>
-            <Modal opened={modalAberto} onClose={() => {if (cadastroClienteAberto || enviando) return; setModalAberto(false); setClienteId(null); setTitulo(""); setDescricao(""); setErroEnvio(null);}} title="Novo Projeto" centered closeOnEscape={!cadastroClienteAberto && !enviando} closeOnClickOutside={!cadastroClienteAberto && !enviando} withCloseButton={!cadastroClienteAberto && !enviando}>
+            <SegmentoModerno value={filtro} onChange={(valor) => { if (valor === "ativos" || valor === "arquivados") setFiltro(valor);}} data={[{ value: "ativos", label: <span className="funilador-segmento-label"><IconeModerno nome="projetos" tamanho={17}/>{ui("Ativos")}</span> },{ value: "arquivados", label: <span className="funilador-segmento-label"><IconeModerno nome="calendario" tamanho={17}/>{ui("Arquivados")}</span> },]}/>
+            <Modal opened={modalAberto} onClose={() => {if (cadastroClienteAberto || enviando) return; setModalAberto(false); setClienteId(null); setTitulo(""); setDescricao(""); setErroEnvio(null);}} title={ui("Novo Projeto")} centered closeOnEscape={!cadastroClienteAberto && !enviando} closeOnClickOutside={!cadastroClienteAberto && !enviando} withCloseButton={!cadastroClienteAberto && !enviando}>
                 <form onSubmit={criarProjeto}>
                     <Stack gap="sm">
                         <SeletorCliente clientes={clientes} value={clienteId} onChange={setClienteId} disabled={enviando} onBloqueio={setCadastroClienteAberto} onCriado={cliente => setClientes(anteriores => [...anteriores.filter(c => c.id !== cliente.id), cliente])}/>
-                        <TextInput label="Título" required value={titulo} onChange={(event) => setTitulo(event.currentTarget.value)}/>
-                        <Textarea label="Descrição" required minRows={3} value={descricao} onChange={(event) => setDescricao(event.currentTarget.value)}/>
-                        {erroEnvio && <Alert color="red">{erroEnvio}</Alert>}
-                        <Button type="submit" loading={enviando} disabled={cadastroClienteAberto}>Criar projeto</Button>
+                        <TextInput label={ui("Título")} required value={titulo} onChange={(event) => setTitulo(event.currentTarget.value)}/>
+                        <Textarea label={ui("Descrição")} required minRows={3} value={descricao} onChange={(event) => setDescricao(event.currentTarget.value)}/>
+                        {erroEnvio && <Alert color="red">{ui(erroEnvio ?? "")}</Alert>}
+                        <Button type="submit" loading={enviando} disabled={cadastroClienteAberto}>{ui("Criar projeto")}</Button>
                     </Stack>
                 </form>
             </Modal>
 
-            <Modal opened={!!projetoArquivo} onClose={()=>{if(atualizandoId===null)setProjetoArquivo(null);}} title="Arquivar projeto" closeOnClickOutside={atualizandoId===null} closeOnEscape={atualizandoId===null}>
-                <Stack gap="sm"><Text size="sm">Arquivar {projetoArquivo?.titulo}? As informações serão preservadas e o projeto ficará na lista de arquivados.</Text>
-                    {erroArquivo && <Alert color="red">{erroArquivo}</Alert>}
-                    <Group justify="flex-end"><Button variant="default" disabled={atualizandoId!==null} onClick={()=>setProjetoArquivo(null)}>Voltar</Button><Button color="gray" loading={atualizandoId!==null} onClick={()=>void arquivarProjeto()}>Confirmar arquivamento</Button></Group>
+            <Modal opened={!!projetoArquivo} onClose={()=>{if(atualizandoId===null)setProjetoArquivo(null);}} title={ui("Arquivar projeto")} closeOnClickOutside={atualizandoId===null} closeOnEscape={atualizandoId===null}>
+                <Stack gap="sm"><Text size="sm">{ui("Arquivar")}{" "}{projetoArquivo?.titulo}{ui("? As informações serão preservadas e o projeto ficará na lista de arquivados.")}</Text>
+                    {erroArquivo && <Alert color="red">{ui(erroArquivo ?? "")}</Alert>}
+                    <Group justify="flex-end"><Button variant="default" disabled={atualizandoId!==null} onClick={()=>setProjetoArquivo(null)}>{ui("Voltar")}</Button><Button color="gray" loading={atualizandoId!==null} onClick={()=>void arquivarProjeto()}>{ui("Confirmar arquivamento")}</Button></Group>
                 </Stack>
             </Modal>
             {carregando && <Carregamento/>}
-            {!carregando && erro && <Alert color="red">{erro}</Alert>}
-            {!carregando && !erro && projetosVisiveis.length === 0 && (<EstadoLista titulo={filtrosAtivos ? "Nenhum resultado" : "Nenhum projeto encontrado"} descricao={filtrosAtivos ? "Tente ajustar a pesquisa ou os filtros." : "Não há projetos nesta seleção."} acao={filtrosAtivos ? "Limpar filtros" : undefined} onAcao={limparFiltros}/>)}
+            {!carregando && erro && <Alert color="red">{ui(erro ?? "")}</Alert>}
+            {!carregando && !erro && projetosVisiveis.length === 0 && (<EstadoLista titulo={filtrosAtivos ? ui("Nenhum resultado") : ui("Nenhum projeto encontrado")} descricao={filtrosAtivos ? ui("Tente ajustar a pesquisa ou os filtros.") : ui("Não há projetos nesta seleção.")} acao={filtrosAtivos ? "Limpar filtros" : undefined} onAcao={limparFiltros}/>)}
             {!carregando && !erro && projetosVisiveis.length > 0 && <TransicaoConteudo identidade={`${filtro}-${projetosVisiveis.map(p=>p.id).join("|")}`} className={`${classes.grade} funilador-lista-registros`}>
                 {projetosVisiveis.map(projeto => <CartaoRegistro key={projeto.id} className={classes.card} tipo="projetos" estado={filtro === "arquivados" ? "arquivado" : projeto.status}>
                     <div className={classes.cardTopo}><IconeModerno nome="projetos" tamanho={22}/>
@@ -276,15 +278,15 @@ export function Projetos() {
                             <Text fw={650} className={`${classes.quebra} funilador-registro-titulo`}>{projeto.titulo}</Text>
                             <Text size="xs" c="dimmed" className={`${classes.quebra} funilador-registro-cliente`}><IconeModerno nome="pessoa" tamanho={14}/>{projeto.clienteNome}</Text>
                         </Stack>
-                        <Badge variant="light" color={filtro === "arquivados" ? "gray" : ({planejado:"violet",em_andamento:"blue",concluido:"green",cancelado:"red"} as const)[projeto.status]}>{filtro === "arquivados" ? "Arquivado" : statusProjetos.find(p=>p.value===projeto.status)?.label}</Badge>
+                        <Badge variant="light" color={filtro === "arquivados" ? "gray" : ({planejado:"violet",em_andamento:"blue",concluido:"green",cancelado:"red"} as const)[projeto.status]}>{filtro === "arquivados" ? ui("Arquivado") : ui(statusProjetos.find(p=>p.value===projeto.status)?.label ?? "")}</Badge>
                     </div>
                     <Text size="sm" c="dimmed" lineClamp={2} className={`${classes.quebra} funilador-registro-descricao`}>{projeto.descricao}</Text>
-                    <Text size="xs" c="dimmed"><IconeModerno nome="calendario" tamanho={14}/>Atualizado em {new Date(projeto.atualizadaEm).toLocaleDateString("pt-BR")}</Text>
+                    <Text size="xs" c="dimmed"><IconeModerno nome="calendario" tamanho={14}/>{ui("Atualizado em")}{" "}{new Date(projeto.atualizadaEm).toLocaleDateString("pt-BR")}</Text>
                     {expressivo && <ProgressoCartaoAdmin id={projeto.id} atualizadaEm={projeto.atualizadaEm}/>}
                     <div className={classes.cardAcoes}>
-                        {filtro === "ativos" && <Select aria-label={`Status de ${projeto.titulo}`} size="xs" value={projeto.status} disabled={atualizandoId !== null} allowDeselect={false} data={statusProjetos} onChange={v=>{if(v==="planejado"||v==="em_andamento"||v==="concluido"||v==="cancelado") void alterarStatus(projeto.id,v);}}/>}
-                        {filtro === "ativos" && projeto.status === "cancelado" && <Button size="xs" variant="default" disabled={atualizandoId!==null} onClick={()=>{setErroArquivo(null);setProjetoArquivo(projeto);}}>Arquivar</Button>}
-                        <Button className="funilador-abrir-cartao funilador-acao-compacta" aria-label="Ver detalhes" size="xs" variant="light" onClick={()=>navigate(`/projetos/${projeto.id}`, {state:{voltarPara:location.pathname+location.search}})}><span>Ver detalhes</span> <IconeModerno nome="abrir" tamanho={15}/></Button>
+                        {filtro === "ativos" && <Select aria-label={`Status de ${projeto.titulo}`} size="xs" value={projeto.status} disabled={atualizandoId !== null} allowDeselect={false} data={statusProjetos.map(o=>({...o,label:ui(o.label)}))} onChange={v=>{if(v==="planejado"||v==="em_andamento"||v==="concluido"||v==="cancelado") void alterarStatus(projeto.id,v);}}/>}
+                        {filtro === "ativos" && projeto.status === "cancelado" && <Button size="xs" variant="default" disabled={atualizandoId!==null} onClick={()=>{setErroArquivo(null);setProjetoArquivo(projeto);}}>{ui("Arquivar")}</Button>}
+                        <Button className="funilador-abrir-cartao funilador-acao-compacta" aria-label={ui("Ver detalhes")} size="xs" variant="light" onClick={()=>navigate(`/projetos/${projeto.id}`, {state:{voltarPara:location.pathname+location.search}})}><span>{ui("Ver detalhes")}</span> <IconeModerno nome="abrir" tamanho={15}/></Button>
                     </div>
                 </CartaoRegistro>)}
             </TransicaoConteudo>}

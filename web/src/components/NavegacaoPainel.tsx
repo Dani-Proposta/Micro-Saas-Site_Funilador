@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { motion } from "motion/react";
 import { IconDots } from "@tabler/icons-react";
 import { SheetMobile } from "./SheetMobile";
@@ -23,19 +24,19 @@ type ItemNavegacao = {
 };
 
 const admin: ItemNavegacao[] = [
-    {rota:"/", texto:"Visão geral", icone:"painel", exato:true},
-    {rota:"/clientes", texto:"Clientes", icone:"clientes"},
-    {rota:"/solicitacoes", texto:"Solicitações", icone:"solicitacoes"},
-    {rota:"/projetos", texto:"Projetos", icone:"projetos"},
-    {rota:"/financeiro", texto:"Financeiro", icone:"financeiro"},
-    {rota:"/mensagens", texto:"Mensagens", icone:"mensagens", mensagens:true},
-    {rota:"/convites", texto:"Convites", icone:"convites"},
+    {rota:"/", texto:"overview", icone:"painel", exato:true},
+    {rota:"/clientes", texto:"clients", icone:"clientes"},
+    {rota:"/solicitacoes", texto:"requests", icone:"solicitacoes"},
+    {rota:"/projetos", texto:"projects", icone:"projetos"},
+    {rota:"/financeiro", texto:"finance", icone:"financeiro"},
+    {rota:"/mensagens", texto:"messages", icone:"mensagens", mensagens:true},
+    {rota:"/convites", texto:"invites", icone:"convites"},
 ];
 const cliente: ItemNavegacao[] = [
-    {rota:"/portal", texto:"Visão geral", icone:"painel", exato:true},
-    {rota:"/portal/projetos", texto:"Meus projetos", icone:"projetos"},
-    {rota:"/portal/solicitacoes", texto:"Minhas solicitações", icone:"solicitacoes"},
-    {rota:"/portal/mensagens", texto:"Mensagens", icone:"mensagens", mensagens:true},
+    {rota:"/portal", texto:"overview", icone:"painel", exato:true},
+    {rota:"/portal/projetos", texto:"myProjects", icone:"projetos"},
+    {rota:"/portal/solicitacoes", texto:"myRequests", icone:"solicitacoes"},
+    {rota:"/portal/mensagens", texto:"messages", icone:"mensagens", mensagens:true},
 ];
 
 // indicador visual independente do estado de navegação
@@ -76,11 +77,12 @@ function useTrilho(ref: RefObject<HTMLElement | null>, seletor: string) {
 type PropsNavegacao = {lado: "admin" | "cliente"; naoLidas: number | null; fechar: () => void; aberto: boolean};
 
 function NavegacaoMantine({itens, lado, naoLidas, fechar, aberto}: PropsNavegacao & {itens: ItemNavegacao[]}) {
+    const {t} = useTranslation("shell");
     const ref = useRef<HTMLElement>(null);
     useTrilho(ref, 'a[aria-current="page"]');
-    return <nav ref={ref} className={classes.trilho} aria-label={lado === "admin" ? "Área de trabalho" : "Navegação do cliente"} data-mobile-aberto={aberto}>
-        {itens.map((item, i) => <NavLink key={item.rota} className={`${estrutura.navLink} ${classes.link}`} label={item.texto}
-            leftSection={<IconePainel nome={item.icone}/>} rightSection={item.mensagens && !!naoLidas ? <Badge color="red" size="sm" aria-label={`${naoLidas} mensagens não lidas`}>{naoLidas}</Badge> : undefined}
+    return <nav ref={ref} className={classes.trilho} aria-label={lado === "admin" ? t("workspace") : t("clientNavigation")} data-mobile-aberto={aberto}>
+        {itens.map((item, i) => <NavLink key={item.rota} className={`${estrutura.navLink} ${classes.link}`} label={t(item.texto)}
+            leftSection={<IconePainel nome={item.icone}/>} rightSection={item.mensagens && !!naoLidas ? <Badge color="red" size="sm" aria-label={t("unread", {count: naoLidas})}>{naoLidas}</Badge> : undefined}
             style={{"--ordem-nav":i} as CSSProperties}
             onClick={fechar} renderRoot={props => <RouterNavLink to={item.rota} end={item.exato} {...props}/>}/>) }
     </nav>;
@@ -88,6 +90,7 @@ function NavegacaoMantine({itens, lado, naoLidas, fechar, aberto}: PropsNavegaca
 
 // Dock inferior: atalhos persistentes, indicador compartilhado do Motion e navegação completa via Sheet.
 export function NavegacaoMobile({lado, naoLidas, fechar, aberto, abrir}: PropsNavegacao & {abrir:()=>void}) {
+    const {t} = useTranslation("shell");
     const {aparencia} = useAparencia();
     const reduzir = useMovimentoReduzido();
     const desktop = useMediaQuery("(min-width: 48em)", false, {getInitialValueInEffect:false});
@@ -96,22 +99,22 @@ export function NavegacaoMobile({lado, naoLidas, fechar, aberto, abrir}: PropsNa
     const itens = lado === "admin" ? admin : cliente;
     const principais = lado === "admin" ? itens.filter(i=>["/","/projetos","/financeiro","/mensagens"].includes(i.rota)) : itens;
     const ativo = itens.find(item => matchPath({path:item.rota, end:item.exato ?? false}, pathname));
-    const rotulo = (item:ItemNavegacao)=>item.icone === "painel" ? "Início" : item.icone === "projetos" ? "Projetos" : item.icone === "solicitacoes" ? "Pedidos" : item.texto;
-    const badge = (item:ItemNavegacao)=>item.mensagens && !!naoLidas ? <Badge color="red" size="xs" className="funilador-dock-badge" aria-label={`${naoLidas} mensagens não lidas`}>{naoLidas > 99 ? "99+" : naoLidas}</Badge> : null;
+    const rotulo = (item:ItemNavegacao)=>item.icone === "painel" ? t("home") : item.icone === "projetos" ? t("projects") : item.icone === "solicitacoes" ? t("orders") : t(item.texto);
+    const badge = (item:ItemNavegacao)=>item.mensagens && !!naoLidas ? <Badge color="red" size="xs" className="funilador-dock-badge" aria-label={t("unread", {count: naoLidas})}>{naoLidas > 99 ? "99+" : naoLidas}</Badge> : null;
     useEffect(() => {if (moderno && desktop && aberto) fechar();}, [moderno, desktop, aberto, fechar]);
     if (!moderno || desktop) return null;
     return <>
-        <nav className="funilador-dock-mobile" aria-label="Atalhos do painel">
+        <nav className="funilador-dock-mobile" aria-label={t("shortcuts")}>
             {principais.map(item=><RouterNavLink key={item.rota} to={item.rota} end={item.exato} onClick={fechar} className="funilador-dock-item">
                 {ativo === item && <motion.span className="funilador-dock-indicador" layoutId={`dock-${lado}`} transition={reduzir ? {duration:0} : {type:"spring",stiffness:360,damping:32}} aria-hidden="true"/>}
                 <motion.span className="funilador-dock-icone" whileTap={reduzir ? undefined : {scale:.83}}><IconePainel nome={item.icone} tamanho={23}/>{badge(item)}</motion.span><span>{rotulo(item)}</span>
             </RouterNavLink>)}
-            {lado === "admin" && <button type="button" className="funilador-dock-item" data-ativo={!!ativo && !principais.includes(ativo)} aria-haspopup="dialog" aria-expanded={aberto} onClick={abrir}>{ativo && !principais.includes(ativo) && <motion.span className="funilador-dock-indicador" layoutId={`dock-${lado}`} transition={reduzir ? {duration:0} : {type:"spring",stiffness:360,damping:32}} aria-hidden="true"/>}<motion.span className="funilador-dock-icone" whileTap={reduzir?undefined:{scale:.83}}><IconDots size={23}/></motion.span><span>Mais</span></button>}
+            {lado === "admin" && <button type="button" className="funilador-dock-item" data-ativo={!!ativo && !principais.includes(ativo)} aria-haspopup="dialog" aria-expanded={aberto} onClick={abrir}>{ativo && !principais.includes(ativo) && <motion.span className="funilador-dock-indicador" layoutId={`dock-${lado}`} transition={reduzir ? {duration:0} : {type:"spring",stiffness:360,damping:32}} aria-hidden="true"/>}<motion.span className="funilador-dock-icone" whileTap={reduzir?undefined:{scale:.83}}><IconDots size={23}/></motion.span><span>{t("more")}</span></button>}
         </nav>
-        {lado === "admin" && <SheetMobile aberto={aberto} fechar={fechar} titulo="Navegação" descricao="Área de trabalho">
-            <nav className={classes.mobileGrid} aria-label="Todas as áreas">
+        {lado === "admin" && <SheetMobile aberto={aberto} fechar={fechar} titulo={t("navigation")} descricao={t("workspace")}>
+            <nav className={classes.mobileGrid} aria-label={t("allAreas")}>
                 {itens.map(item=><RouterNavLink key={item.rota} to={item.rota} end={item.exato} onClick={fechar} className={classes.mobileTile}>
-                    <span className={classes.mobileTileIcon}><IconePainel nome={item.icone} tamanho={24}/></span><span className={classes.mobileTileLabel}>{item.texto}</span>{badge(item)}<span className={classes.mobileTileMark} aria-hidden="true"/>
+                    <span className={classes.mobileTileIcon}><IconePainel nome={item.icone} tamanho={24}/></span><span className={classes.mobileTileLabel}>{t(item.texto)}</span>{badge(item)}<span className={classes.mobileTileMark} aria-hidden="true"/>
                 </RouterNavLink>)}
             </nav>
         </SheetMobile>}
@@ -119,19 +122,20 @@ export function NavegacaoMobile({lado, naoLidas, fechar, aberto, abrir}: PropsNa
 }
 
 export function NavegacaoPainel({lado, naoLidas, fechar, aberto}: PropsNavegacao) {
+    const {t} = useTranslation("shell");
     const itens = lado === "admin" ? admin : cliente;
     const {aparencia} = useAparencia();
     const reduzir = useMovimentoReduzido();
     const {pathname} = useLocation();
     const ativo = itens.findIndex(item => matchPath({path:item.rota, end:item.exato ?? false}, pathname));
-    const titulo = lado === "admin" ? "Área de trabalho" : "Navegação";
+    const titulo = lado === "admin" ? t("workspace") : t("navigation");
     const altura = aparencia.densidade === "compacta" ? 3 : aparencia.densidade === "confortavel" ? 8 : 5;
     return <>
         <Text size="xs" c="dimmed" fw={600} className={estrutura.navLabel}>{titulo}</Text>
         {aparencia.estilo === "moderno" ? <LineSidebar
             className={classes.lineOriginal}
-            ariaLabel={lado === "admin" ? "Área de trabalho" : "Navegação do cliente"}
-            items={itens.map(item => item.texto)} activeIndex={ativo < 0 ? null : ativo}
+            ariaLabel={lado === "admin" ? t("workspace") : t("clientNavigation")}
+            items={itens.map(item => t(item.texto))} activeIndex={ativo < 0 ? null : ativo}
             accentColor="var(--mantine-primary-color-light-color)" textColor="var(--mantine-color-text)" markerColor="var(--mantine-color-dimmed)"
             showIndex={false} showMarker markerLength={22} markerGap={10} tickScale={.5}
             maxShift={18} proximityRadius={78} itemGap={altura} fontSize={.875} smoothing={90}
@@ -141,7 +145,7 @@ export function NavegacaoPainel({lado, naoLidas, fechar, aberto}: PropsNavegacao
                 return <RouterNavLink className={classes.lineLink} to={item.rota} end={item.exato} onClick={fechar}>
                     <span className={classes.lineIcon} aria-hidden="true"><IconePainel nome={item.icone}/></span>
                     {content}
-                    {item.mensagens && !!naoLidas && <Badge color="red" size="sm" className={classes.lineBadge} aria-label={`${naoLidas} mensagens não lidas`}>{naoLidas > 99 ? "99+" : naoLidas}</Badge>}
+                    {item.mensagens && !!naoLidas && <Badge color="red" size="sm" className={classes.lineBadge} aria-label={t("unread", {count: naoLidas})}>{naoLidas > 99 ? "99+" : naoLidas}</Badge>}
                 </RouterNavLink>;
             }}/>
         : <NavegacaoMantine itens={itens} lado={lado} naoLidas={naoLidas} fechar={fechar} aberto={aberto}/>}

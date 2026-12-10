@@ -1,3 +1,4 @@
+import { useInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { lazy, Suspense } from "react";
 import { useExpressivo } from "../lib/contextoAparencia";
@@ -46,6 +47,7 @@ function criarCsv(itens:Item[]) {
 }
 
 export function Financeiro() {
+    const ui = useInterface();
     const agora = useRelogio();
     const hoje = hojeBR(agora);
     const modernoDesktop = useModerno();
@@ -166,61 +168,61 @@ export function Financeiro() {
     const totalPaginas = Math.max(1,Math.ceil((dados?.quantidade ?? 0)/25));
     const opcoes = resultado?.dados;
     return <Stack gap="md" className={fin.pagina}>
-        <CabecalhoModerno titulo="Financeiro" descricao="Acompanhe recebimentos, previsões e cobranças." secao="Gestão financeira" icone="financeiro" classeTitulo={estrutura.heading} original={<Stack gap={2}><Title order={1} className={estrutura.heading}>Financeiro</Title><Text c="dimmed">Acompanhe recebimentos, previsões e cobranças.</Text></Stack>}/>
+        <CabecalhoModerno titulo={ui("Financeiro")} descricao={ui("Acompanhe recebimentos, previsões e cobranças.")} secao={ui("Gestão financeira")} icone="financeiro" classeTitulo={estrutura.heading} original={<Stack gap={2}><Title order={1} className={estrutura.heading}>{ui("Financeiro")}</Title><Text c="dimmed">{ui("Acompanhe recebimentos, previsões e cobranças.")}</Text></Stack>}/>
         <FinanceiroDashboard completo onSelecionar={selecionar} revisao={revisao}/>
         <Card withBorder padding="sm" className="funilador-financeiro-registros"><Stack gap="sm" ref={detalhesRef} style={{scrollMarginTop:80}}>
-            <Group justify="space-between"><Title order={3}>Registros financeiros</Title><Group gap="xs"><Button size="xs" variant="light" loading={exportando} disabled={!dados || periodoInvalido} onClick={()=>void exportarCsv()}>Exportar CSV</Button><Button size="xs" variant="subtle" className="funilador-atualizar" loading={atualizando} disabled={periodoInvalido} leftSection={<IconeModerno nome="atualizar"/>} onClick={()=>{repetirRegistros.current=true;atualizar();}}>Atualizar</Button></Group></Group>
-            <Text size="xs" c="dimmed">Os filtros abaixo afetam os registros, a distribuição e o total da seleção. O resumo e os gráficos acima são gerais.</Text>
+            <Group justify="space-between"><Title order={3}>{ui("Registros financeiros")}</Title><Group gap="xs"><Button size="xs" variant="light" loading={exportando} disabled={!dados || periodoInvalido} onClick={()=>void exportarCsv()}>{ui("Exportar CSV")}</Button><Button size="xs" variant="subtle" className="funilador-atualizar" loading={atualizando} disabled={periodoInvalido} leftSection={<IconeModerno nome="atualizar"/>} onClick={()=>{repetirRegistros.current=true;atualizar();}}>{ui("Atualizar")}</Button></Group></Group>
+            <Text size="xs" c="dimmed">{ui("Os filtros abaixo afetam os registros, a distribuição e o total da seleção. O resumo e os gráficos acima são gerais.")}</Text>
             <SimpleGrid cols={{base:1,xs:2,lg:4}} className="funilador-financeiro-filtros">
-                <Select label="Situação" data={filtros} value={categoria} allowDeselect={false} onChange={v=>alterar("categoria",v ?? "todos")}/>
-                <Select searchable clearable label="Cliente" placeholder="Todos" data={opcoes?.clientes ?? []} value={cliente || null} onChange={v=>alterar("cliente",v ?? "")}/>
-                <Select searchable clearable label="Projeto" placeholder="Todos" data={opcoes?.projetos.filter(p=>!cliente || p.clienteId===cliente).map(p=>({value:p.value,label:p.label})) ?? []} value={projeto || null} onChange={v=>alterar("projeto",v ?? "")}/>
-                {historico && !inicio && !fim && <CampoMes label="Mês do recebimento" value={mes} maxDate={hoje} onChange={v=>alterar("mes",v)}/>}
-                <CampoData label={historico ? "Recebido a partir de" : "Vencimento a partir de"} value={inicio} maxDate={historico ? (fim && fim < hoje ? fim : hoje) : fim || undefined} onChange={v=>alterar("inicio",v)}/>
-                <CampoData label={historico ? "Recebido até" : "Vencimento até"} value={fim} minDate={inicio || undefined} maxDate={historico ? hoje : undefined} onChange={v=>alterar("fim",v)}/>
+                <Select label={ui("Situação")} data={filtros.map(o=>({...o,label:ui(o.label)}))} value={categoria} allowDeselect={false} onChange={v=>alterar("categoria",v ?? "todos")}/>
+                <Select searchable clearable label={ui("Cliente")} placeholder={ui("Todos")} data={opcoes?.clientes ?? []} value={cliente || null} onChange={v=>alterar("cliente",v ?? "")}/>
+                <Select searchable clearable label={ui("Projeto")} placeholder={ui("Todos")} data={opcoes?.projetos.filter(p=>!cliente || p.clienteId===cliente).map(p=>({value:p.value,label:p.label})) ?? []} value={projeto || null} onChange={v=>alterar("projeto",v ?? "")}/>
+                {historico && !inicio && !fim && <CampoMes label={ui("Mês do recebimento")} value={mes} maxDate={hoje} onChange={v=>alterar("mes",v)}/>}
+                <CampoData label={historico ? ui("Recebido a partir de") : ui("Vencimento a partir de")} value={inicio} maxDate={historico ? (fim && fim < hoje ? fim : hoje) : fim || undefined} onChange={v=>alterar("inicio",v)}/>
+                <CampoData label={historico ? ui("Recebido até") : ui("Vencimento até")} value={fim} minDate={inicio || undefined} maxDate={historico ? hoje : undefined} onChange={v=>alterar("fim",v)}/>
             </SimpleGrid>
-            {categoria==="agenda" && <Text size="xs" c="dimmed">Agenda em ordem de vencimento. Sem datas selecionadas, mostra hoje e os próximos 29 dias.</Text>}
-            {(inicio || fim) && <Text size="xs" c="dimmed">Intervalo inclusivo. Registros sem data não entram neste filtro.{historico ? " O intervalo substitui o filtro mensal." : ""}</Text>}
-            {periodoInvalido && <Alert color="red">A data inicial deve ser anterior ou igual à final.</Alert>}
+            {categoria==="agenda" && <Text size="xs" c="dimmed">{ui("Agenda em ordem de vencimento. Sem datas selecionadas, mostra hoje e os próximos 29 dias.")}</Text>}
+            {(inicio || fim) && <Text size="xs" c="dimmed">{ui("Intervalo inclusivo. Registros sem data não entram neste filtro.")}{historico ? ui(" O intervalo substitui o filtro mensal.") : ""}</Text>}
+            {periodoInvalido && <Alert color="red">{ui("A data inicial deve ser anterior ou igual à final.")}</Alert>}
             {erroExportacao && <Alert color="red" withCloseButton onClose={()=>setErroExportacao(null)}>{erroExportacao}</Alert>}
-            <Group justify="space-between"><Button size="xs" variant="subtle" onClick={()=>{setParams(new URLSearchParams());setErro(null);setErroExportacao(null);}}>Limpar filtros</Button>{dados && <Stack gap={2} align="flex-end"><Text size="xs" c="dimmed">{historico ? "Total recebido (sem anulados)" : "Saldo total da seleção"} · {dados.quantidade} registros</Text><Text fw={700}><NumeroModerno valor={dados.total} moeda repeticao={repeticaoRegistros}/></Text></Stack>}</Group>
-            {erro && <Alert color="red">{erro}{dados && " · Última consulta disponível."}</Alert>}
-            {!dados && !erro && !periodoInvalido && <Carregamento texto="Carregando registros..."/>}
-            {dados && dados.itens.length===0 && <EstadoLista titulo="Nenhum registro nesta seleção" descricao="Ajuste os filtros ou o período para consultar outros lançamentos." acao="Limpar filtros" onAcao={()=>{setParams(new URLSearchParams());setErro(null);setErroExportacao(null);}}/>}
-            {expressivo && historico && dados && <Suspense fallback={<Text size="sm">Carregando dispersão...</Text>}><DispersaoPagamentos itens={dados.itens} pagina={pagina}/></Suspense>}
+            <Group justify="space-between"><Button size="xs" variant="subtle" onClick={()=>{setParams(new URLSearchParams());setErro(null);setErroExportacao(null);}}>{ui("Limpar filtros")}</Button>{dados && <Stack gap={2} align="flex-end"><Text size="xs" c="dimmed">{historico ? ui("Total recebido (sem anulados)") : ui("Saldo total da seleção")} · {dados.quantidade} {ui("registros")}</Text><Text fw={700}><NumeroModerno valor={dados.total} moeda repeticao={repeticaoRegistros}/></Text></Stack>}</Group>
+            {erro && <Alert color="red">{ui(erro ?? "")}{dados && ui(" · Última consulta disponível.")}</Alert>}
+            {!dados && !erro && !periodoInvalido && <Carregamento texto={ui("Carregando registros...")}/>}
+            {dados && dados.itens.length===0 && <EstadoLista titulo={ui("Nenhum registro nesta seleção")} descricao={ui("Ajuste os filtros ou o período para consultar outros lançamentos.")} acao="Limpar filtros" onAcao={()=>{setParams(new URLSearchParams());setErro(null);setErroExportacao(null);}}/>}
+            {expressivo && historico && dados && <Suspense fallback={<Text size="sm">{ui("Carregando dispersão...")}</Text>}><DispersaoPagamentos itens={dados.itens} pagina={pagina}/></Suspense>}
             {dados && <DistribuicaoFinanceira clientes={dados.porCliente} projetos={dados.porProjeto} total={dados.total} historico={historico} onSelecionar={filtrarGrupo}/>}
-            {dados && dados.itens.length > 0 && <Text fw={600} size="sm">Lançamentos</Text>}
+            {dados && dados.itens.length > 0 && <Text fw={600} size="sm">{ui("Lançamentos")}</Text>}
             <TransicaoConteudo identidade={resultado?.consulta ?? consulta} className={`${fin.registros} funilador-lista-registros`}>{dados?.itens.map(item => {
                 const pendente = !historico && Number(item.valor)>0 && !item.arquivado;
                 const podeLembrar = pendente && (item.cobrancaIniciada || item.bloqueiaProgresso || (item.data !== null && item.data <= hoje));
                 const lembreteRecente = !!item.ultimoLembrete && agora - new Date(item.ultimoLembrete).getTime() < 86400000;
                 return <CartaoRegistro key={item.id} className={fin.registro} tipo="financeiro"><Stack gap={6}>
-                    <Group className="ex-lancamento-topo" justify="space-between" align="start" wrap="wrap"><Stack gap={2} className={fin.identidade}><Text fw={600}>{item.marco}</Text><Text size="xs" c="dimmed">{item.projeto} · {item.cliente}</Text><Text size="xs" c="dimmed">{historico ? "Recebido em" : "Vencimento"}: {formatarPrazo(item.data)}</Text></Stack><Text fw={700} td={item.anuladoEm ? "line-through" : undefined} c={item.anuladoEm ? "dimmed" : historico ? "green" : item.categoria === "atrasado" && Number(item.valor)>0 ? "red" : undefined}>{formatarValor(item.valor)}</Text></Group>
-                    <Group gap={5}>{historico ? <Badge color={item.anuladoEm ? "gray" : "green"} variant="light">{item.anuladoEm ? "Anulado" : "Recebido"}</Badge> : <><Badge color={item.categoria === "atrasado" && Number(item.valor)>0 ? "red" : "gray"} variant="light">{Number(item.valor)===0 ? "Sem saldo exigível" : filtros.find(f=>f.value===item.categoria)?.label ?? item.categoria}</Badge><Badge color="gray" variant="outline">{item.cobrancaIniciada ? "Cobrança iniciada" : "Cobrança não iniciada"}</Badge>{item.saldoDispensado && <Badge color="gray">Saldo dispensado</Badge>}{item.bloqueiaProgresso && Number(item.valor)>0 && <Badge color="orange">Aguardando pagamento</Badge>}</>}{item.arquivado && <Badge color="gray">Arquivado</Badge>}{(item.status==="cancelado" || item.projetoStatus==="cancelado") && <Badge color="gray">Cancelado</Badge>}</Group>
-                    {!historico && <Text size="xs" c="dimmed">Valor do marco: {formatarValor(item.valorMarco)} · Recebido: {formatarValor(item.recebido)}</Text>}
-                    {!historico && item.ultimoLembrete && <Text size="xs" c="dimmed">Último lembrete: {new Date(item.ultimoLembrete).toLocaleString("pt-BR")}</Text>}
-                    {item.anuladoEm && <Text size="xs" c="dimmed">Anulado em {new Date(item.anuladoEm).toLocaleString("pt-BR")}</Text>}
+                    <Group className="ex-lancamento-topo" justify="space-between" align="start" wrap="wrap"><Stack gap={2} className={fin.identidade}><Text fw={600}>{item.marco}</Text><Text size="xs" c="dimmed">{item.projeto} · {item.cliente}</Text><Text size="xs" c="dimmed">{historico ? ui("Recebido em") : ui("Vencimento")}: {formatarPrazo(item.data)}</Text></Stack><Text fw={700} td={item.anuladoEm ? "line-through" : undefined} c={item.anuladoEm ? "dimmed" : historico ? "green" : item.categoria === "atrasado" && Number(item.valor)>0 ? "red" : undefined}>{formatarValor(item.valor)}</Text></Group>
+                    <Group gap={5}>{historico ? <Badge color={item.anuladoEm ? "gray" : "green"} variant="light">{item.anuladoEm ? ui("Anulado") : ui("Recebido")}</Badge> : <><Badge color={item.categoria === "atrasado" && Number(item.valor)>0 ? "red" : "gray"} variant="light">{Number(item.valor)===0 ? ui("Sem saldo exigível") : ui(filtros.find(f=>f.value===item.categoria)?.label ?? item.categoria)}</Badge><Badge color="gray" variant="outline">{item.cobrancaIniciada ? ui("Cobrança iniciada") : ui("Cobrança não iniciada")}</Badge>{item.saldoDispensado && <Badge color="gray">{ui("Saldo dispensado")}</Badge>}{item.bloqueiaProgresso && Number(item.valor)>0 && <Badge color="orange">{ui("Aguardando pagamento")}</Badge>}</>}{item.arquivado && <Badge color="gray">{ui("Arquivado")}</Badge>}{(item.status==="cancelado" || item.projetoStatus==="cancelado") && <Badge color="gray">{ui("Cancelado")}</Badge>}</Group>
+                    {!historico && <Text size="xs" c="dimmed">{ui("Valor do marco:")}{" "}{formatarValor(item.valorMarco)} {ui("· Recebido:")}{" "}{formatarValor(item.recebido)}</Text>}
+                    {!historico && item.ultimoLembrete && <Text size="xs" c="dimmed">{ui("Último lembrete:")}{" "}{new Date(item.ultimoLembrete).toLocaleString("pt-BR")}</Text>}
+                    {item.anuladoEm && <Text size="xs" c="dimmed">{ui("Anulado em")}{" "}{new Date(item.anuladoEm).toLocaleString("pt-BR")}</Text>}
                     <Group className="ex-lancamento-acoes" gap={5} justify="space-between" wrap="wrap">
-                        <Button className="funilador-abrir-cartao" size="compact-xs" variant="subtle" onClick={()=>abrir(item)}>Abrir marco</Button>
+                        <Button className="funilador-abrir-cartao" size="compact-xs" variant="subtle" onClick={()=>abrir(item)}>{ui("Abrir marco")}</Button>
                         <Menu position="bottom-end" withinPortal shadow="md">
-                            <Menu.Target><Button size="compact-xs" variant="default" aria-label={`Ações de ${item.marco}`}>Ações ⋮</Button></Menu.Target>
+                            <Menu.Target><Button size="compact-xs" variant="default" aria-label={`Ações de ${item.marco}`}>{ui("Ações ⋮")}</Button></Menu.Target>
                             <Menu.Dropdown>
-                                <Menu.Item onClick={()=>abrir(item,true)}>Abrir conversa</Menu.Item>
-                                {pendente && !item.cobrancaIniciada && <Menu.Item onClick={()=>iniciar(item,"cobrar")}>Iniciar cobrança</Menu.Item>}
-                                {podeLembrar && <Menu.Item disabled={lembreteRecente} onClick={()=>iniciar(item,"lembrar")}>{lembreteRecente ? "Lembrete enviado nas últimas 24h" : "Lembrar cliente"}</Menu.Item>}
-                                {pendente && <Menu.Item color="green" onClick={()=>iniciar(item,"receber")}>Registrar pagamento</Menu.Item>}
+                                <Menu.Item onClick={()=>abrir(item,true)}>{ui("Abrir conversa")}</Menu.Item>
+                                {pendente && !item.cobrancaIniciada && <Menu.Item onClick={()=>iniciar(item,"cobrar")}>{ui("Iniciar cobrança")}</Menu.Item>}
+                                {podeLembrar && <Menu.Item disabled={lembreteRecente} onClick={()=>iniciar(item,"lembrar")}>{lembreteRecente ? ui("Lembrete enviado nas últimas 24h") : ui("Lembrar cliente")}</Menu.Item>}
+                                {pendente && <Menu.Item color="green" onClick={()=>iniciar(item,"receber")}>{ui("Registrar pagamento")}</Menu.Item>}
                             </Menu.Dropdown>
                         </Menu>
                     </Group>
                 </Stack></CartaoRegistro>;
             })}</TransicaoConteudo>
             {dados && totalPaginas>1 && <Pagination total={totalPaginas} value={Math.min(pagina,totalPaginas)} onChange={v=>alterar("pagina",String(v))}/>}
-            {dados && pagina>totalPaginas && <Button variant="light" onClick={()=>alterar("pagina",String(totalPaginas))}>Voltar à última página disponível</Button>}
+            {dados && pagina>totalPaginas && <Button variant="light" onClick={()=>alterar("pagina",String(totalPaginas))}>{ui("Voltar à última página disponível")}</Button>}
         </Stack></Card>
-        <Modal opened={!!operacao} onClose={()=>{if (!salvando) setOperacao(null);}} title={operacao?.tipo==="cobrar" ? "Iniciar cobrança" : operacao?.tipo==="lembrar" ? "Lembrar cliente" : "Registrar pagamento"} closeOnClickOutside={!salvando} closeOnEscape={!salvando} withCloseButton={!salvando}>
-            {operacao && <Stack gap="sm"><Text fw={600}>{operacao.item.marco}</Text><Text size="sm" c="dimmed">Saldo pendente: {formatarValor(operacao.item.valor)}</Text>
-                {operacao.tipo==="cobrar" ? <Text size="sm">O marco será sinalizado como cobrado e o cliente receberá a atualização do projeto. Nenhum pagamento será registrado.</Text> : operacao.tipo==="lembrar" ? <Text size="sm">Envia uma notificação importante e uma mensagem na conversa do projeto, se estiver ativa. Não altera o saldo.</Text> : <><Text size="sm">Informe somente o dinheiro efetivamente recebido.</Text><TextInput label="Valor recebido (R$)" inputMode="decimal" maxLength={13} value={operacao.valor} disabled={salvando} onChange={e=>{const valor=e.currentTarget.value;setOperacao(o=>o?{...o,valor}:o);}}/><CampoData label="Data do recebimento" maxDate={hoje} value={operacao.data} required disabled={salvando} onChange={data=>setOperacao(o=>o?{...o,data}:o)}/></>}
-                {erroOperacao && <Alert color="red">{erroOperacao}</Alert>}<Group justify="flex-end"><Button variant="default" disabled={salvando} onClick={()=>setOperacao(null)}>Cancelar</Button><Button loading={salvando} disabled={operacao.tipo==="receber" && (!operacao.valor.trim() || !operacao.data)} onClick={()=>void confirmar()}>Confirmar</Button></Group>
+        <Modal opened={!!operacao} onClose={()=>{if (!salvando) setOperacao(null);}} title={operacao?.tipo==="cobrar" ? ui("Iniciar cobrança") : operacao?.tipo==="lembrar" ? ui("Lembrar cliente") : ui("Registrar pagamento")} closeOnClickOutside={!salvando} closeOnEscape={!salvando} withCloseButton={!salvando}>
+            {operacao && <Stack gap="sm"><Text fw={600}>{operacao.item.marco}</Text><Text size="sm" c="dimmed">{ui("Saldo pendente:")}{" "}{formatarValor(operacao.item.valor)}</Text>
+                {operacao.tipo==="cobrar" ? <Text size="sm">{ui("O marco será sinalizado como cobrado e o cliente receberá a atualização do projeto. Nenhum pagamento será registrado.")}</Text> : operacao.tipo==="lembrar" ? <Text size="sm">{ui("Envia uma notificação importante e uma mensagem na conversa do projeto, se estiver ativa. Não altera o saldo.")}</Text> : <><Text size="sm">{ui("Informe somente o dinheiro efetivamente recebido.")}</Text><TextInput label={ui("Valor recebido (R$)")} inputMode="decimal" maxLength={13} value={operacao.valor} disabled={salvando} onChange={e=>{const valor=e.currentTarget.value;setOperacao(o=>o?{...o,valor}:o);}}/><CampoData label={ui("Data do recebimento")} maxDate={hoje} value={operacao.data} required disabled={salvando} onChange={data=>setOperacao(o=>o?{...o,data}:o)}/></>}
+                {erroOperacao && <Alert color="red">{ui(erroOperacao ?? "")}</Alert>}<Group justify="flex-end"><Button variant="default" disabled={salvando} onClick={()=>setOperacao(null)}>{ui("Cancelar")}</Button><Button loading={salvando} disabled={operacao.tipo==="receber" && (!operacao.valor.trim() || !operacao.data)} onClick={()=>void confirmar()}>{ui("Confirmar")}</Button></Group>
             </Stack>}
         </Modal>
     </Stack>;
