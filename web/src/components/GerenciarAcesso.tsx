@@ -1,4 +1,4 @@
-import { useInterface } from "../i18n/interface";
+import { useInterface, regiaoInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { useEffect, useState } from "react";
 import type { SubmitEvent } from "react";
@@ -10,7 +10,7 @@ type Acesso = {usuarioId: string | null; email: string | null; senhaProvisoriaAt
 type Acao = "link" | "provisoria" | "sessoes" | "revogar";
 const nomes = {link:"Link de recuperação", provisoria:"Senha provisória", sessoes:"Sessões encerradas", revogar:"Revogar link"};
 const estados: Record<string,string> = {ativo:"Ativo", utilizado:"Utilizado", revogado:"Revogado", expirado:"Expirado"};
-const data = (valor: string) => new Date(valor).toLocaleString("pt-BR");
+const data = (valor: string) => new Date(valor).toLocaleString(regiaoInterface());
 
 export function GerenciarAcesso({clienteId}: {clienteId: string}) {
     const ui = useInterface();
@@ -83,7 +83,7 @@ export function GerenciarAcesso({clienteId}: {clienteId: string}) {
                 <Text size="xs" c="dimmed">{ui("Confirme a identidade do cliente antes de compartilhar uma recuperação. O link não altera a senha até ser utilizado.")}</Text>
                 {dados.historico.filter(r=>r.tipo === "link" && r.estado === "ativo").map(r=><Group key={r.id} justify="space-between" wrap="wrap"><Text size="sm">{ui("Link ativo até")}{" "}{data(r.expiraEm!)}</Text><Button size="compact-xs" color="red" variant="light" onClick={()=>abrir("revogar",r.id)}>{ui("Revogar")}</Button></Group>)}
                 <Button size="compact-xs" variant="subtle" style={{alignSelf:"flex-start"}} onClick={()=>setHistorico(v=>!v)}>{historico ? ui("Ocultar histórico") : ui("Ver histórico")} ({dados.historico.length})</Button>
-                {historico && <Stack gap="xs">{!dados.historico.length && <Text size="sm" c="dimmed">{ui("Nenhuma operação registrada.")}</Text>}{dados.historico.map(r=><Group key={r.id} justify="space-between" wrap="wrap"><Stack gap={0}><Text size="sm">{nomes[r.tipo]}</Text><Text size="xs" c="dimmed">{data(r.criadaEm)} · {r.administrador ?? ui("Administrador")}</Text></Stack><Badge variant="light" color={r.estado === "ativo" ? "blue" : "gray"}>{r.tipo === "sessoes" ? ui("Concluído") : estados[r.estado]}</Badge></Group>)}</Stack>}
+                {historico && <Stack gap="xs">{!dados.historico.length && <Text size="sm" c="dimmed">{ui("Nenhuma operação registrada.")}</Text>}{dados.historico.map(r=><Group key={r.id} justify="space-between" wrap="wrap"><Stack gap={0}><Text size="sm">{ui(nomes[r.tipo])}</Text><Text size="xs" c="dimmed">{data(r.criadaEm)} · {r.administrador ?? ui("Administrador")}</Text></Stack><Badge variant="light" color={r.estado === "ativo" ? "blue" : "gray"}>{r.tipo === "sessoes" ? ui("Concluído") : ui(estados[r.estado])}</Badge></Group>)}</Stack>}
                 {!acao && feedback && <Alert color="green">{ui(feedback ?? "")}</Alert>}
             </>}
         </Stack>

@@ -1,3 +1,4 @@
+import { formatarPrazo } from "../lib/comercial";
 import { useEffect, useState } from "react";
 import { ActionIcon, Alert, Button, Card, Group, Popover, SimpleGrid, Stack, Text, Title } from "@mantine/core";
 import { IconHelpCircle } from "@tabler/icons-react";
@@ -55,7 +56,7 @@ export function CotacaoReferencia() {
                 <Stack gap={2}><Text size="xs" c="dimmed">{ui("PTAX compra")}</Text><Text fw={700} size="lg">{taxa(resultado.compra)}</Text></Stack>
                 <Stack gap={2}><Text size="xs" c="dimmed">{ui("PTAX venda")}</Text><Text fw={700} size="lg">{taxa(resultado.venda)}</Text></Stack>
             </SimpleGrid>
-            <Text size="xs" c="dimmed">{ui("Data da cotação")}: {resultado.dataCotacao} · {ui("Fonte")}: BCB / PTAX · {ui("BRL por 1 USD")}</Text>
+            <Text size="xs" c="dimmed">{ui("Data da cotação")}: {formatarPrazo(resultado.dataCotacao)} · {ui("Fonte")}: BCB / PTAX · {ui("BRL por 1 USD")}</Text>
             <Text size="xs" c="dimmed">{ui("Consultada em")}: {new Intl.DateTimeFormat(regiao,{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"}).format(new Date(resultado.consultadaEm))} (BRT)</Text>
         </Stack>}
     </Stack></Card>;

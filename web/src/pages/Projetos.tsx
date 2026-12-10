@@ -1,4 +1,4 @@
-import { useInterface } from "../i18n/interface";
+import { useInterface, regiaoInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { useExpressivo } from "../lib/contextoAparencia";
 import { ProgressoCartaoAdmin } from "../components/expressivo/ProgressoExpressivo";
@@ -289,7 +289,7 @@ export function Projetos() {
                         <Badge variant="light" color={filtro === "arquivados" ? "gray" : ({planejado:"violet",em_andamento:"blue",concluido:"green",cancelado:"red"} as const)[projeto.status]}>{filtro === "arquivados" ? ui("Arquivado") : ui(statusProjetos.find(p=>p.value===projeto.status)?.label ?? "")}</Badge>
                     </div>
                     <Text size="sm" c="dimmed" lineClamp={2} className={`${classes.quebra} funilador-registro-descricao`}>{projeto.descricao}</Text>
-                    <Text size="xs" c="dimmed"><IconeModerno nome="calendario" tamanho={14}/>{ui("Atualizado em")}{" "}{new Date(projeto.atualizadaEm).toLocaleDateString("pt-BR")}</Text>
+                    <Text size="xs" c="dimmed"><IconeModerno nome="calendario" tamanho={14}/>{ui("Atualizado em")}{" "}{new Date(projeto.atualizadaEm).toLocaleDateString(regiaoInterface())}</Text>
                     {expressivo && <ProgressoCartaoAdmin id={projeto.id} atualizadaEm={projeto.atualizadaEm}/>}
                     <div className={classes.cardAcoes}>
                         {filtro === "ativos" && <Select aria-label={`Status de ${projeto.titulo}`} size="xs" value={projeto.status} disabled={atualizandoId !== null} allowDeselect={false} data={statusProjetos.map(o=>({...o,label:ui(o.label)}))} onChange={v=>{if(v==="planejado"||v==="em_andamento"||v==="concluido"||v==="cancelado") void alterarStatus(projeto.id,v);}}/>}

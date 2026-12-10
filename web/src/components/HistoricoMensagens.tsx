@@ -1,4 +1,4 @@
-import { useInterface } from "../i18n/interface";
+import { useInterface, regiaoInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import chat from "../styles/Chat.module.css";
 import { motion } from "motion/react";
@@ -60,7 +60,7 @@ function pertoDoFinal(viewport: HTMLDivElement | null) {
 }
 
 function diaMensagem(data: string) {
-    return new Date(data).toLocaleDateString("pt-BR");
+    return new Date(data).toLocaleDateString(regiaoInterface());
 }
 
 async function buscarPagina(endpoint: string, signal: AbortSignal, cursor?: {tipo: "antes" | "depois" | "aPartir"; id: string}, inicio = false): Promise<Pagina> {
@@ -546,7 +546,7 @@ export function HistoricoMensagens({conversaId, projetoId, arquivada = false, la
                                 <Group data-mensagem-id={mensagem.id} data-nao-lida={mensagem.remetenteTipo !== lado && !mensagem.lida ? mensagem.id : undefined} justify={mensagem.remetenteTipo === lado ? "flex-end" : "flex-start"}>
                                     <Box className={chat.balao} data-propria={mensagem.remetenteTipo === lado} data-proposta={!!mensagem.proposta} data-balao-nao-lido={mensagem.remetenteTipo !== lado && !mensagem.lida} p={mensagem.proposta ? 0 : 6}>
                                         {mensagem.proposta ? <CartaoProposta proposta={mensagem.proposta} endpoint={endpointPropostas} lado={lado} somenteLeitura={somenteLeitura} onAlterado={atualizarNegociacao}/> : <TextoExpansivel texto={mensagem.conteudo} linhas={7}/>} 
-                                        <Text className={chat.horaMensagem} size="xs" opacity={0.7} ta="right">{new Date(mensagem.enviadaEm).toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"})}</Text>
+                                        <Text className={chat.horaMensagem} size="xs" opacity={0.7} ta="right">{new Date(mensagem.enviadaEm).toLocaleTimeString(regiaoInterface(), {hour: "2-digit", minute: "2-digit"})}</Text>
                                     </Box>
                                 </Group>
                             </Box>

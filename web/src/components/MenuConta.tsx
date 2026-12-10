@@ -2,7 +2,7 @@ import { PreferenciaMoedaCliente } from "./PreferenciaMoedaCliente";
 import { SeletorIdioma } from "./SeletorIdioma";
 import { traduzirErroPainel } from "../i18n/errosPainel";
 import { useTranslation } from "react-i18next";
-import { useInterface } from "../i18n/interface";
+import { useInterface, regiaoInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { toast } from "../lib/toasts";
 import { ActionIcon, Alert, Button, Divider, Drawer, Group, Menu, Modal, PasswordInput, Stack, Text, TextInput, useComputedColorScheme } from "@mantine/core";
@@ -254,7 +254,7 @@ export function MenuConta({nome, sair, saindo = false, aoAbrir, aoAlterarNome}: 
                     <Text fw={700} size="sm">{ui("Dados cadastrais")}</Text>
                     <form onSubmit={salvarNome}>
                         <Stack gap="xs">
-                            <TextInput label={t("name")} required maxLength={150} value={nomeEditado} disabled={bloqueado || salvando} onChange={e => setNomeEditado(e.currentTarget.value)} description={bloqueado && conta.proximaAlteracaoNome ? t("availableAt", {date: new Date(conta.proximaAlteracaoNome).toLocaleString("pt-BR")}) : !conta.admin ? t("nameInterval") : undefined}/>
+                            <TextInput label={t("name")} required maxLength={150} value={nomeEditado} disabled={bloqueado || salvando} onChange={e => setNomeEditado(e.currentTarget.value)} description={bloqueado && conta.proximaAlteracaoNome ? t("availableAt", {date: new Date(conta.proximaAlteracaoNome).toLocaleString(regiaoInterface())}) : !conta.admin ? t("nameInterval") : undefined}/>
                             <Button type="submit" loading={salvando} disabled={bloqueado || !nomeEditado.trim() || nomeEditado.trim() === conta.nome}>{t("saveName")}</Button>
                         </Stack>
                     </form>

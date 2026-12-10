@@ -1,4 +1,6 @@
-import { textoInterface } from "../i18n/interface";
+import { textoInterface, regiaoInterface } from "../i18n/interface";
+
+import { exibirDataCivil } from "./regionalizacao";
 
 export type DadosSolicitacao = {
     moeda?: Moeda;
@@ -28,9 +30,9 @@ export const prioridades = [{value: "baixa", label: "Baixa"}, {value: "normal", 
 
 //formatar valor e prazo
 export function formatarValor(valor: string | null | undefined, moeda: Moeda = "BRL") {
-    return valor == null ? textoInterface("Não definido") : new Intl.NumberFormat("pt-BR", {style: "currency", currency: moeda}).format(Number(valor));
+    return valor == null ? textoInterface("Não definido") : new Intl.NumberFormat(regiaoInterface(), {style: "currency", currency: moeda}).format(Number(valor));
 }
 
 export function formatarPrazo(prazo: string | null | undefined) {
-    return prazo ? prazo.split("-").reverse().join("/") : textoInterface("Não definido");
+    return prazo ? exibirDataCivil(prazo, regiaoInterface()) : textoInterface("Não definido");
 }

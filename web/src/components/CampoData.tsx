@@ -1,12 +1,11 @@
-import { useInterface } from "../i18n/interface";
+import { useInterface, regiaoInterface } from "../i18n/interface";
 import { useState } from "react";
 import { DateInput, MonthPickerInput } from "@mantine/dates";
 import dayjs from "dayjs";
-import customParseFormat from "dayjs/plugin/customParseFormat";
 import "dayjs/locale/pt-br";
 import { useAparencia, useMovimentoReduzido, useExpressivo } from "../lib/contextoAparencia";
 
-dayjs.extend(customParseFormat);
+import { diaFinanceiro, interpretarDataCivil } from "../lib/regionalizacao";
 
 type Props = {
     label: string;
@@ -20,15 +19,11 @@ type Props = {
 };
 
 // Datas civis: sem conversão para UTC e sem alterações ao contrato da API.
-function interpretarData(entrada: string) {
-    const data = dayjs(entrada.trim(), "DD/MM/YYYY", true);
-    return data.isValid() ? data.format("YYYY-MM-DD") : null;
-}
-
-function hoje() { return new Intl.DateTimeFormat("sv-SE", {timeZone:"America/Sao_Paulo", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date()); }
+const hoje = diaFinanceiro;
 
 export function CampoData({label, value, onChange, description, disabled, required = false, minDate, maxDate}: Props) {
     const ui = useInterface();
+    const regiao = regiaoInterface();
     const {aparencia} = useAparencia();
     const expressivo = useExpressivo();
     const reduzir = useMovimentoReduzido();
@@ -54,10 +49,10 @@ export function CampoData({label, value, onChange, description, disabled, requir
         clearable={!required}
         allowDeselect={!required}
         clearButtonProps={{"aria-label": ui("Limpar data")}}
-        locale="pt-br"
+        locale={regiao === "en-US" ? "en" : "pt-br"}
         firstDayOfWeek={0}
-        valueFormat="DD/MM/YYYY"
-        dateParser={interpretarData}
+        valueFormat={regiao === "en-US" ? "MM/DD/YYYY" : "DD/MM/YYYY"}
+        dateParser={entrada => interpretarDataCivil(entrada, regiao)}
         placeholder={ui("dd/mm/aaaa")}
         onFocus={atualizarHoje}
         onClick={atualizarHoje}
@@ -80,6 +75,7 @@ export function CampoData({label, value, onChange, description, disabled, requir
 // Seletor mensal: o Mantine trabalha com datas completas, a API recebe YYYY-MM.
 export function CampoMes({label, value, onChange, maxDate, disabled}: {label: string; value: string; onChange: (valor: string) => void; maxDate?: string; disabled?: boolean}) {
     const ui = useInterface();
+    const regiao = regiaoInterface();
     const {aparencia} = useAparencia();
     const expressivo = useExpressivo();
     const reduzir = useMovimentoReduzido();
@@ -94,8 +90,8 @@ export function CampoMes({label, value, onChange, maxDate, disabled}: {label: st
         disabled={disabled}
         allowDeselect={false}
         clearable={false}
-        locale="pt-br"
-        valueFormat="MMMM [de] YYYY"
+        locale={regiao === "en-US" ? "en" : "pt-br"}
+        valueFormat={regiao === "en-US" ? "MMMM YYYY" : "MMMM [de] YYYY"}
         placeholder={ui("Selecione o mês")}
         ariaLabels={{nextYear:ui("Próximo ano"), previousYear:ui("Ano anterior"), nextDecade:ui("Próxima década"), previousDecade:ui("Década anterior"), yearLevelControl:ui("Escolher ano")}}
         classNames={{root:"funilador-campo-data"}}

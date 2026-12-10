@@ -23,7 +23,7 @@ import { GraficoFinanceiro, HistoricoFinanceiro } from "./GraficosFinanceiros";
 import fin from "../styles/Financeiro.module.css";
 import visual from "../styles/Dashboard.module.css";
 import { useNavigate } from "react-router";
-import { formatarValor as formatarValorOriginal } from "../lib/comercial";
+import { formatarPrazo, formatarValor as formatarValorOriginal } from "../lib/comercial";
 import { useAtualizacaoPeriodica } from "../hooks/useAtualizacaoPeriodica";
 
 const ComposicaoExpressiva = lazy(()=>import("./expressivo/GraficosExpressivos").then(m=>({default:m.ComposicaoExpressiva})));
@@ -116,7 +116,7 @@ export function FinanceiroDashboard({completo = false, onSelecionar, revisao = 0
             {visao==="consolidado"?<>
                 <Group justify="space-between" wrap="wrap" gap={8} className="fc-cambio-linha"><Group gap={6} wrap="nowrap"><Text size="xs">{ui("Converter tudo para")}</Text><SegmentedControl size="xs" value={base} onChange={v=>{if(v==="BRL"||v==="USD")setBase(v);}} data={["BRL","USD"]}/></Group><Group gap={6} wrap="wrap"><Text size="xs" c="dimmed" className="fc-taxa-curta">{taxaValida(taxa)?`${manual?ui("Manual"):"PTAX"} · ${taxa} BRL/USD`:ui(atualizando?"Consultando referência cambial…":"Sem referência disponível")}</Text><Button size="compact-xs" variant="light" aria-expanded={detalhesCambio} onClick={()=>setDetalhesCambio(v=>!v)}>{ui(detalhesCambio?"Ocultar detalhes do câmbio":"Detalhes do câmbio")}</Button></Group></Group>
                 {detalhesCambio&&<>
-                <Text size="xs" c="dimmed">{ui(base==="BRL"?"Recebimentos em BRL pela avaliação histórica de cada pagamento; saldos e previsões pela referência selecionada.":"USD original e BRL convertido pela referência selecionada. Valores originais não mudam.")}</Text><Text size="xs" c="dimmed">{!manual&&atual?.cotacao?`${ui("PTAX compra")} · ${atual.cotacao.dataCotacao}`:""}</Text>
+                <Text size="xs" c="dimmed">{ui(base==="BRL"?"Recebimentos em BRL pela avaliação histórica de cada pagamento; saldos e previsões pela referência selecionada.":"USD original e BRL convertido pela referência selecionada. Valores originais não mudam.")}</Text><Text size="xs" c="dimmed">{!manual&&atual?.cotacao?`${ui("PTAX compra")} · ${formatarPrazo(atual.cotacao.dataCotacao)}`:""}</Text>
                 <Group justify="space-between" wrap="wrap"><SegmentedControl size="xs" value={manual?"manual":"ptax"} onChange={v=>setManual(v==="manual")} data={[{value:"ptax",label:"PTAX"},{value:"manual",label:ui("Manual")}]}/><Button size="xs" variant="light" onClick={()=>setVerPtax(v=>!v)}>{ui(verPtax?"Ocultar consulta PTAX":"Abrir consulta PTAX")}</Button></Group>
                 {manual?<TextInput label={ui("Taxa de visualização (BRL por USD)")} value={taxaManual} onChange={e=>setTaxaManual(e.currentTarget.value)} inputMode="decimal" maxLength={11} error={taxaManual&&!taxaValida(taxa)?ui("Taxa inválida."):undefined} description={ui("Ajuste temporário; não grava nem corrige históricos.")}/>:null}
                 {verPtax&&<CotacaoReferencia/>}</>}

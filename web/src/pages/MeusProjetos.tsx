@@ -1,4 +1,4 @@
-import { useInterface } from "../i18n/interface";
+import { useInterface, regiaoInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { ProgressoCartaoExpressivo } from "../components/expressivo/ProgressoExpressivo";
 import { useExpressivo } from "../lib/contextoAparencia";
@@ -155,8 +155,8 @@ export function MeusProjetos() {
                             <TextoExpansivel texto={projeto.descricao} linhas={5}/>
                             <ResumoProjeto projeto={projeto}/>
                             <MarcosProjeto key={projeto.id} projeto={projeto} lado="cliente" onAtualizado={atualizarMarcos}/>
-                            <Text size="xs" c="dimmed">{ui("Criado em:")}{" "}{new Date(projeto.criadaEm).toLocaleString("pt-BR")}</Text>
-                            <Text size="xs" c="dimmed">{ui("Última atualização:")}{" "}{new Date(projeto.atualizadaEm).toLocaleString("pt-BR")}</Text>
+                            <Text size="xs" c="dimmed">{ui("Criado em:")}{" "}{new Date(projeto.criadaEm).toLocaleString(regiaoInterface())}</Text>
+                            <Text size="xs" c="dimmed">{ui("Última atualização:")}{" "}{new Date(projeto.atualizadaEm).toLocaleString(regiaoInterface())}</Text>
                         </>}
                         <Group justify="flex-end"><Button size="xs" variant="light" onClick={() => navigate(`/portal/mensagens?projeto=${encodeURIComponent(projeto.id)}`, {state: {voltarPara: location.pathname + location.search}})}>{ui("Conversa do projeto")}</Button></Group>
                     </Stack>

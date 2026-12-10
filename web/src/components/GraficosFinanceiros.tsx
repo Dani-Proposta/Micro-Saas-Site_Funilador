@@ -1,4 +1,4 @@
-import { useInterface } from "../i18n/interface";
+import { useInterface, regiaoInterface } from "../i18n/interface";
 import { lazy, Suspense } from "react";
 import { useExpressivo } from "../lib/contextoAparencia";
 import { TransicaoConteudo } from "./InteracaoModerna";
@@ -18,7 +18,7 @@ type MesFinanceiro = {mes:string; recebido:string; previsto?:string};
 export type GrupoFinanceiro = {id:string; nome:string; valor:string};
 const mesCurto = (mes:string) => `${mes.slice(5,7)}/${mes.slice(2,4)}`;
 const numero = (valor?:string) => Math.max(0, Number(valor ?? 0) || 0);
-const rotuloValor = (v:number) => new Intl.NumberFormat("pt-BR",v<10000 ? {maximumFractionDigits:2} : {notation:"compact",maximumFractionDigits:1}).format(v);
+const rotuloValor = (v:number) => new Intl.NumberFormat(regiaoInterface(),v<10000 ? {maximumFractionDigits:2} : {notation:"compact",maximumFractionDigits:1}).format(v);
 const percentual = (valor:number, total:number) => total > 0 ? Math.min(100,100*valor/total) : 0;
 
 export function GraficoFinanceiro({titulo,subtitulo,meses,previsao=false,controle,onMes,onRecebido,mesAtual,className}:{titulo:string; subtitulo:string; meses:MesFinanceiro[]; previsao?:boolean; controle?:ReactNode; onMes?:(mes:string)=>void; onRecebido?:(mes:string)=>void; mesAtual?:string; className?:string}) {
@@ -88,7 +88,7 @@ export function DistribuicaoFinanceira({clientes,projetos,total,historico,onSele
         {expressivo && mostrarTotal && <Group justify="space-between" className="fc-distribuicao-total"><Text size="xs" c="dimmed">{ui("Total da seleção")}</Text><Text fw={800} size="lg">{formatarValor(total)}</Text></Group>}
         {expressivo && grupos && <Suspense fallback={<Text size="sm">{ui("Carregando distribuição...")}</Text>}><DistribuicaoExpressiva key={tipo} tipo={tipo === "cliente" ? "cliente" : "projeto"} grupos={grupos} selecionar={onSelecionar ? id=>onSelecionar(tipo === "cliente" ? "cliente" : "projeto",id) : undefined}/></Suspense>}
         <details className="fc-detalhes-discretos" open={!expressivo?true:undefined}><summary>{ui("Detalhamento por grupo")}</summary><TransicaoConteudo identidade={tipo}>{!grupos ? <Text size="xs" c="dimmed">{ui("Distribuição indisponível. Confira a versão da API.")}</Text> : grupos.length === 0 ? <Text size="xs" c="dimmed">{ui("Não há valores positivos para distribuir.")}</Text> : <>
-            {grupos.map(g=><div key={g.id} className={`${classes.grupo} fc-grupo-distribuicao`}><Group justify="space-between" gap={4} wrap="wrap">{onSelecionar && g.id!=="outros" ? <button type="button" className={`${classes.nomeGrupo} ${classes.grupoBotao}`} onClick={()=>onSelecionar(tipo === "cliente" ? "cliente" : "projeto",g.id)}>{g.nome}</button> : <Text size="xs" fw={500} className={classes.nomeGrupo}>{g.id==="outros"?ui("Outros"):g.nome}</Text>}<Text size="xs" className={classes.valor}>{formatarValor(g.valor)} · {percentual(numero(g.valor),base).toLocaleString("pt-BR",{maximumFractionDigits:1})}%</Text></Group><div className={classes.barraGrupo} aria-hidden="true"><div style={{width:`${percentual(numero(g.valor),base)}%`}}/></div></div>)}
+            {grupos.map(g=><div key={g.id} className={`${classes.grupo} fc-grupo-distribuicao`}><Group justify="space-between" gap={4} wrap="wrap">{onSelecionar && g.id!=="outros" ? <button type="button" className={`${classes.nomeGrupo} ${classes.grupoBotao}`} onClick={()=>onSelecionar(tipo === "cliente" ? "cliente" : "projeto",g.id)}>{g.nome}</button> : <Text size="xs" fw={500} className={classes.nomeGrupo}>{g.id==="outros"?ui("Outros"):g.nome}</Text>}<Text size="xs" className={classes.valor}>{formatarValor(g.valor)} · {percentual(numero(g.valor),base).toLocaleString(regiaoInterface(),{maximumFractionDigits:1})}%</Text></Group><div className={classes.barraGrupo} aria-hidden="true"><div style={{width:`${percentual(numero(g.valor),base)}%`}}/></div></div>)}
             {grupos.some(g=>g.id==="outros") && <Text size="xs" c="dimmed">{ui("Outros reúne todos os grupos fora dos oito maiores.")}</Text>}
         </>}</TransicaoConteudo></details>
     </Stack></Card>;

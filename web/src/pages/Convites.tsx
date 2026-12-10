@@ -1,4 +1,4 @@
-import { useInterface } from "../i18n/interface";
+import { useInterface, regiaoInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { ConfirmacaoExpressiva } from "../components/expressivo/EfeitosExpressivos";
 import { CabecalhoModerno, IconeModerno } from "../components/AcabamentoModerno";
@@ -304,12 +304,12 @@ export function Convites() {
                         <Group justify="space-between" align="start" className="funilador-convite-topo"><IconeModerno nome="convites" tamanho={22}/>
                             <Stack gap={4} style={{minWidth: 0}}>
                                 <Text fw={600}>{convite.clienteAceitouNome ?? convite.clienteNome ?? ui("Convite livre — novo cliente")}</Text>
-                                {convite.usadoEm && <Text size="xs" c="dimmed">{ui("Utilizado em:")}{" "}{new Date(convite.usadoEm).toLocaleString("pt-BR")}</Text>}
+                                {convite.usadoEm && <Text size="xs" c="dimmed">{ui("Utilizado em:")}{" "}{new Date(convite.usadoEm).toLocaleString(regiaoInterface())}</Text>}
                                 {convite.usadoPorEmail && <Text size="xs" c="dimmed">{ui("E-mail utilizado:")}{" "}{convite.usadoPorEmail}</Text>}
-                                {convite.revogadoEm && <Text size="xs" c="dimmed">{ui("Revogado em:")}{" "}{new Date(convite.revogadoEm).toLocaleString("pt-BR")}</Text>}
+                                {convite.revogadoEm && <Text size="xs" c="dimmed">{ui("Revogado em:")}{" "}{new Date(convite.revogadoEm).toLocaleString(regiaoInterface())}</Text>}
                                 <Text size="xs" c="dimmed">{ui("Idioma inicial do convite")}: {convite.idiomaInicial === "en" ? "English" : "Português (Brasil)"}</Text>
-                                <Text size="xs" c="dimmed">{ui("Criado em:")}{" "}{new Date(convite.criadoEm).toLocaleString("pt-BR")}</Text>
-                                <Text size="xs" c="dimmed">{ui("Expira em:")}{" "}{new Date(convite.expiraEm).toLocaleString("pt-BR")}</Text>
+                                <Text size="xs" c="dimmed">{ui("Criado em:")}{" "}{new Date(convite.criadoEm).toLocaleString(regiaoInterface())}</Text>
+                                <Text size="xs" c="dimmed">{ui("Expira em:")}{" "}{new Date(convite.expiraEm).toLocaleString(regiaoInterface())}</Text>
                             </Stack>
                             <Badge color={coresEstado[convite.estado]}>{ui(({pendente:"Pendente", utilizado:"Utilizado", revogado:"Revogado", expirado:"Expirado"} as const)[convite.estado])}</Badge>
                         </Group>

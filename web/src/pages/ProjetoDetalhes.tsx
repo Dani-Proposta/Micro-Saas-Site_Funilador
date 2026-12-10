@@ -1,5 +1,5 @@
 import { ReferenciasProjeto } from "../components/ReferenciasProjeto";
-import { useInterface } from "../i18n/interface";
+import { useInterface, regiaoInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { useExpressivo } from "../lib/contextoAparencia";
 import { celebrarProjeto } from "../lib/celebrarProjeto";
@@ -311,12 +311,12 @@ export function ProjetoDetalhes() {
 
                     <Group justify="space-between">
                         <Text c="dimmed">{ui("Criado em")}</Text>
-                        <Text>{new Date(projeto.criadaEm).toLocaleDateString("pt-BR")}</Text>
+                        <Text>{new Date(projeto.criadaEm).toLocaleDateString(regiaoInterface())}</Text>
                     </Group>
 
                     <Group justify="space-between">
                         <Text c="dimmed">{ui("Última atualização")}</Text>
-                        <Text>{new Date(projeto.atualizadaEm).toLocaleDateString("pt-BR")}</Text>
+                        <Text>{new Date(projeto.atualizadaEm).toLocaleDateString(regiaoInterface())}</Text>
                     </Group>
 
                     <Group justify="space-between">

@@ -1,4 +1,4 @@
-import { useInterface } from "../../i18n/interface";
+import { useInterface, regiaoInterface } from "../../i18n/interface";
 import { motion } from "motion/react";
 import { IconArrowUpRight, IconCheck, IconClock, IconCoins, IconReceipt, IconSparkles } from "@tabler/icons-react";
 import { NumeroModerno, ComparativoMensal } from "../InteracaoModerna";
@@ -13,7 +13,7 @@ function composicaoMensal(recebido: string, previsto: string) {
     if (!Number.isFinite(total) || total <= 0) return null;
     const completo = r > 0 && p === 0;
     const percentual = r / total * 100;
-    const rotulo = completo ? "100%" : percentual >= 99.95 ? "< 100%" : percentual > 0 && percentual < .05 ? "< 0,1%" : `${percentual.toLocaleString("pt-BR", {maximumFractionDigits:1})}%`;
+    const rotulo = completo ? "100%" : percentual >= 99.95 ? "< 100%" : percentual > 0 && percentual < .05 ? `< ${(0.1).toLocaleString(regiaoInterface())}%` : `${percentual.toLocaleString(regiaoInterface(), {maximumFractionDigits:1})}%`;
     return {percentual, completo, rotulo};
 }
 

@@ -1,4 +1,4 @@
-import { useInterface } from "../i18n/interface";
+import { useInterface, regiaoInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { TransicaoConteudo, NumeroModerno } from "../components/InteracaoModerna";
 import { CabecalhoModerno, CartaoRegistro, IconeModerno } from "../components/AcabamentoModerno";
@@ -191,7 +191,7 @@ export function MinhasSolicitacoes() {
                     </div>
                     <Text size="sm" c="dimmed" lineClamp={2} className={`${classes.quebra} funilador-registro-descricao`}>{solicitacao.descricao}</Text>
                     <div className={classes.dados}><div><Text size="xs" c="dimmed">{ui("Orçamento esperado")}</Text><Text size="sm" fw={500}>{<NumeroModerno valor={solicitacao.orcamentoEsperado} moeda codigoMoeda={solicitacao.moeda??"BRL"}/>}</Text></div><div><Text size="xs" c="dimmed">{ui("Prazo esperado")}</Text><Text size="sm" fw={500}>{formatarPrazo(solicitacao.prazoEsperado)}</Text></div></div>
-                    <Text size="xs" c="dimmed"><IconeModerno nome="calendario" tamanho={14}/>{ui("Enviada em")}{" "}{new Date(solicitacao.criadaEm).toLocaleDateString("pt-BR")}</Text>
+                    <Text size="xs" c="dimmed"><IconeModerno nome="calendario" tamanho={14}/>{ui("Enviada em")}{" "}{new Date(solicitacao.criadaEm).toLocaleDateString(regiaoInterface())}</Text>
                     <div className={classes.cardAcoes}><Button className="funilador-abrir-cartao funilador-acao-compacta" aria-label={`Ver detalhes de ${solicitacao.titulo}`} size="xs" variant="subtle" onClick={()=>setDetalhesId(solicitacao.id)}><span>{ui("Ver detalhes")}</span> <IconeModerno nome="abrir" tamanho={15}/></Button>{solicitacao.projetoId && <Button size="xs" variant="light" onClick={()=>navigate(`/portal/projetos?projeto=${solicitacao.projetoId}`)}>{ui("Ver projeto")}{" "}<IconeModerno nome="abrir" tamanho={15}/></Button>}</div>
                 </CartaoRegistro>)}
             </TransicaoConteudo>}

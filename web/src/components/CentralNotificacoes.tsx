@@ -1,5 +1,5 @@
 import { tituloNotificacao, resumoNotificacao } from "../i18n/notificacoes";
-import { useInterface, textoInterface } from "../i18n/interface";
+import { useInterface, textoInterface, regiaoInterface } from "../i18n/interface";
 import { LinhaDeslizante } from "./expressivo/LinhaDeslizante";
 import { apiFetch } from "../lib/api-fetch";
 import { detectarNovidades, detectarUrgencias, type ReferenciaAvisos } from "../lib/avisosRecebidos";
@@ -348,7 +348,7 @@ export function CentralNotificacoes({lado}: {lado: "admin" | "cliente"}) {
                                 {comIcones && <span className={visual.icone}><IconeNotificacao tipo={n.tipo} moderno={modernoDesktop}/></span>}
                                 <Box miw={0} flex={1}>
                                     {n.prioridade === "importante" && <Badge color="orange" variant={minimalista ? "outline" : undefined} size="xs">{ui("Importante")}</Badge>}
-                                    <Text size="xs" c="dimmed">{ui(rotulos[n.tipo])} · {new Date(n.criadaEm).toLocaleString("pt-BR")}</Text>
+                                    <Text size="xs" c="dimmed">{ui(rotulos[n.tipo])} · {new Date(n.criadaEm).toLocaleString(regiaoInterface())}</Text>
                                     <Text size="sm" fw={n.quantidade ? 700 : 500} lineClamp={2} style={{overflowWrap: "anywhere"}}>{tituloNotificacao(n, ui)}</Text>
                                     <Text size="xs" c="dimmed" lineClamp={2} style={{overflowWrap: "anywhere"}}>{resumoNotificacao(n, ui)}</Text>
                                 </Box>

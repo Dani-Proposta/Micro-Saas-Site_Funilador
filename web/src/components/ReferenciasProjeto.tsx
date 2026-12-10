@@ -1,3 +1,4 @@
+import { formatarPrazo } from "../lib/comercial";
 import { useEffect, useId, useState } from "react";
 import { Alert, Badge, Button, Card, Group, NativeSelect, Stack, Text, TextInput, Textarea, Title } from "@mantine/core";
 import { useInterface } from "../i18n/interface";
@@ -15,7 +16,7 @@ export function ReferenciasProjeto({projetoId,arquivado}:{projetoId:string;arqui
     const ui=useInterface();
     const {i18n}=useTranslation();
     const regiao=i18n.resolvedLanguage === "en" ? "en-US" : "pt-BR";
-    const formatarRegistro=(valor:string)=>Number.isFinite(Date.parse(valor)) ? new Intl.DateTimeFormat(regiao,{dateStyle:"short",timeStyle:"short"}).format(new Date(valor)) : valor;
+    const formatarRegistro=(valor:string)=>Number.isFinite(Date.parse(valor)) ? new Intl.DateTimeFormat(regiao,{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"}).format(new Date(valor)) : valor;
     const [dados,setDados]=useState<Dados|null>(null);
     const [erro,setErro]=useState("");
     const [fonte,setFonte]=useState<Fonte>("BCB_PTAX_COMPRA");
@@ -60,7 +61,7 @@ export function ReferenciasProjeto({projetoId,arquivado}:{projetoId:string;arqui
         <Title order={4}>{ui("Referências cambiais do projeto")}</Title>
         <Text size="xs" c="dimmed">{ui("Referências administrativas em BRL por 1 USD. Não representam pagamentos efetivos nem alteram valores contratuais.")}</Text>
         {dados && <Group><Badge>{ui("Moeda contratual")}: {dados.moeda}</Badge><Badge variant="light">{ui("Moeda preferencial")}: {dados.moedaPreferencial}</Badge></Group>}
-        {atual?<><Text fw={700}>BRL {atual.taxa} / USD · {atual.dataCotacao}</Text><Text size="xs" c="dimmed">{ui(atual.fonte==="MANUAL"?"Cotação manual":"PTAX compra")} · {atual.motivo}</Text></>:<Text size="sm" c="dimmed">{ui("Nenhuma referência registrada. Pendente de revisão.")}</Text>}
+        {atual?<><Text fw={700}>BRL {atual.taxa} / USD · {formatarPrazo(atual.dataCotacao)}</Text><Text size="xs" c="dimmed">{ui(atual.fonte==="MANUAL"?"Cotação manual":"PTAX compra")} · {atual.motivo}</Text></>:<Text size="sm" c="dimmed">{ui("Nenhuma referência registrada. Pendente de revisão.")}</Text>}
         {atual?.contingencia&&<Alert color="orange">{ui("Referência de contingência — pendente de revisão")}</Alert>}
         {erro && <Alert color="red">{ui(erro)} <Button size="xs" variant="subtle" disabled={salvando} onClick={()=>{setRevisaoHistorico(v=>v+1);setRevisao(v=>v+1);}}>{ui("Atualizar")}</Button></Alert>}
         {sucesso && <Alert color="green" role="status">{ui("Referência registrada. O histórico foi preservado.")}</Alert>}
@@ -78,7 +79,7 @@ export function ReferenciasProjeto({projetoId,arquivado}:{projetoId:string;arqui
             {historicoAberto && dados && dados.historico.length > 0 && <Stack gap="xs" role="region" aria-label={ui("Histórico cambial")} tabIndex={0} style={{maxHeight:300,overflowY:"auto"}}>
                 {dados.historico.map((r,i)=><Card key={r.id} withBorder padding="sm">
                     <Group justify="space-between"><Text fw={600} size="sm">BRL {r.taxa} / USD</Text><Badge variant="light" color={i===0?"green":"gray"}>{ui(i===0?"Referência atual":"Anterior")}</Badge></Group>
-                    <Text size="xs">{ui("Data da cotação")}: {r.dataCotacao} · {ui(r.fonte==="MANUAL"?"Cotação manual":"PTAX compra")}</Text>
+                    <Text size="xs">{ui("Data da cotação")}: {formatarPrazo(r.dataCotacao)} · {ui(r.fonte==="MANUAL"?"Cotação manual":"PTAX compra")}</Text>
                     {r.contingencia&&<Text size="xs" c="orange">{ui("Referência de contingência — pendente de revisão")}</Text>}
                     <Text size="sm" style={{overflowWrap:"anywhere"}}>{ui("Motivo do registro ou correção")}: {r.motivo}</Text>
                     <Text size="xs" c="dimmed">{ui("Registrado em")}: {formatarRegistro(r.registradoEm)}</Text>
@@ -93,7 +94,7 @@ export function ReferenciasProjeto({projetoId,arquivado}:{projetoId:string;arqui
             {fonte==="MANUAL"?<TextInput label={ui("Taxa BRL por 1 USD")} value={taxa} disabled={salvando} inputMode="decimal" maxLength={11} onChange={e=>setTaxa(e.currentTarget.value)}/>:<>
                 {consultando && <Text size="sm">{ui("Consultando PTAX…")}</Text>}
                 {erroConsulta && <Alert color="orange">{ui("Serviço cambial temporariamente indisponível.")}</Alert>}
-                {previa && <Alert color={previa.cacheDesatualizado?"orange":"blue"}>BRL {previa.compra} / USD · {previa.dataCotacao}{previa.cacheDesatualizado?` · ${ui("Provedor indisponível. Exibindo a última consulta em cache.")}`:""}</Alert>}
+                {previa && <Alert color={previa.cacheDesatualizado?"orange":"blue"}>BRL {previa.compra} / USD · {formatarPrazo(previa.dataCotacao)}{previa.cacheDesatualizado?` · ${ui("Provedor indisponível. Exibindo a última consulta em cache.")}`:""}</Alert>}
                 <Button variant="subtle" size="xs" disabled={salvando||consultando} onClick={()=>setRevisao(v=>v+1)}>{ui("Consultar PTAX")}</Button>
             </>}
             <Textarea label={ui("Motivo do registro ou correção")} required minRows={2} maxLength={500} value={motivo} disabled={salvando} onChange={e=>setMotivo(e.currentTarget.value)}/>

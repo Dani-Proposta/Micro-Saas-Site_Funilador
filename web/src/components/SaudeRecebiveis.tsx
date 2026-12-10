@@ -1,4 +1,4 @@
-import { useInterface } from "../i18n/interface";
+import { useInterface, regiaoInterface } from "../i18n/interface";
 import { CartaoValor, NumeroModerno } from "./InteracaoModerna";
 import { motion } from "motion/react";
 import { useAparencia, useMovimentoReduzido, useExpressivo } from "../lib/contextoAparencia";
@@ -10,7 +10,7 @@ import classes from "../styles/Financeiro.module.css";
 type Dados = {totalPendente:string; atrasado:string; semData:string; proximos7?:string; atraso7?:string; atraso15?:string; atraso30?:string; atrasoMaior30?:string};
 const numero = (v:string|undefined) => Math.max(0, Number(v ?? 0) || 0);
 const percentual = (v:number,t:number) => t>0 ? Math.min(100, v/t*100) : 0;
-const formatarPercentual = (v:number) => v.toLocaleString("pt-BR",{maximumFractionDigits:1}) + "%";
+const formatarPercentual = (v:number) => v.toLocaleString(regiaoInterface(),{maximumFractionDigits:1}) + "%";
 
 export function SaudeRecebiveis({dados,onAgenda,onAtrasados,repeticao=0}:{dados:Dados;onAgenda:()=>void;onAtrasados:()=>void;repeticao?:number}) {
     const formatarValor = useFormatoResumo();

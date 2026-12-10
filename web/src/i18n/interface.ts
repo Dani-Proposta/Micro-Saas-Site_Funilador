@@ -1,6 +1,11 @@
 import i18n from "i18next";
 import { useTranslation } from "react-i18next";
+import { regiaoDoIdioma } from "../lib/regionalizacao";
 import en from "./locales/en/interface";
+
+export function regiaoInterface() {
+    return regiaoDoIdioma(i18n.resolvedLanguage ?? i18n.language);
+}
 
 // Exact lookup for fixed interface copy; unknown values are preserved.
 export function textoInterface(texto: string): string {

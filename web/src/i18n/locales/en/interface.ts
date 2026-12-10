@@ -16,7 +16,7 @@ export default {
   "Idioma inválido.": "Invalid language.",
   "Pesquisar": "Search",
   "Limpar pesquisa": "Clear search",
-  "dd/mm/aaaa": "dd/mm/yyyy",
+  "dd/mm/aaaa": "mm/dd/yyyy",
   "Selecione o mês": "Select month",
   "Ver pendências": "View pending items",
   "Ver notificações": "View notifications",

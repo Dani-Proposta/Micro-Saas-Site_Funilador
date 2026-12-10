@@ -1,6 +1,7 @@
+import { diaFinanceiro } from "../lib/regionalizacao";
 import { usePreferenciaFinanceira } from "../lib/preferenciaFinanceira";
 import { PreviaCambioRecebimento, RevisarCambioRecebimento, ValorAvaliacaoRecebimento } from "../components/CambioRecebimento";
-import { useInterface } from "../i18n/interface";
+import { useInterface, regiaoInterface } from "../i18n/interface";
 import { apiFetch } from "../lib/api-fetch";
 import { lazy, Suspense } from "react";
 import { useExpressivo } from "../lib/contextoAparencia";
@@ -43,7 +44,7 @@ type Opcao = {value:string; label:string};
 type Detalhes = {moeda:MoedaRegistros;quantidade:number; total:string|null; totalBRL:string; totalUSD:string;totalHistoricoBRL?:string|null;totalEstimadoSemEfetivaBRL?:string|null;semEfetiva?:number;semReferencia?:number;totalComEstimativasBRL?:string|null;referenciasContingencia?:number; itens:Item[]; clientes:Opcao[]; projetos:(Opcao & {clienteId:string})[]; mes:string; porCliente?:GrupoFinanceiro[]; porProjeto?:GrupoFinanceiro[]};
 type Operacao = {tipo:"cobrar"|"receber"|"lembrar"; item:Item; pagamentoId:string; valor:string; data:string; taxaEfetiva:string};
 const filtros = [{value:"todos",label:"Todas as pendências"},{value:"agenda",label:"Agenda de vencimentos"},{value:"atrasado",label:"Pagamentos atrasados"},{value:"mes",label:"A receber neste mês"},{value:"futuro",label:"Recebimentos futuros"},{value:"sem_data",label:"Sem vencimento"},{value:"cobrados",label:"Cobrança iniciada"},{value:"nao_cobrados",label:"Cobrança não iniciada"},{value:"recebidos",label:"Histórico de recebimentos"},{value:"cancelados",label:"Marcos e projetos cancelados"}];
-const hojeBR = (agora = Date.now()) => new Intl.DateTimeFormat("sv-SE", {timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(agora));
+const hojeBR = diaFinanceiro;
 
 export function Financeiro() {
     const ui = useInterface();
@@ -59,7 +60,7 @@ export function Financeiro() {
     const categoria = categoriaFinanceira(aba, params.get("categoria"));
     const registrosAtivos = aba === "a-receber" || aba === "extrato" || aba === "analise" || aba === "relatorios";
     const [filtrosAbertos,setFiltrosAbertos] = useState(false);
-    const [idiomaRelatorio,setIdiomaRelatorio] = useState<"pt-BR"|"en">("pt-BR");
+    const [idiomaRelatorio,setIdiomaRelatorio] = useState<"pt-BR"|"en">(()=>regiaoInterface()==="en-US"?"en":"pt-BR");
     const [publicoRelatorio,setPublicoRelatorio] = useState<"interno"|"cliente">("interno");
     const moeda:MoedaRegistros = params.get("moeda") === "USD" ? "USD" : params.get("moeda") === "BRL" ? "BRL" : "todas";
     const cliente = params.get("cliente") ?? "";
@@ -175,9 +176,9 @@ export function Financeiro() {
             if (dados.moeda!==moeda || dados.itens.some(i=>moeda==="todas"?!["BRL","USD"].includes(i.moeda):i.moeda!==moeda) || dados.itens.length !== dados.quantidade) throw new Error("A exportação não contém todos os registros");
             const externo = aba==="relatorios" && publicoRelatorio==="cliente";
             if (externo && dados.itens.some(i=>i.clienteId!==cliente)) throw new Error("A exportação contém registros de outro cliente.");
-            const texto = criarRelatorioCsv(dados.itens,categoria==="recebidos",aba==="relatorios"?idiomaRelatorio:"pt-BR",externo);
+            const texto = criarRelatorioCsv(dados.itens,categoria==="recebidos",aba==="relatorios"?idiomaRelatorio:regiaoInterface()==="en-US"?"en":"pt-BR",externo);
             const url = URL.createObjectURL(new Blob(["\uFEFF",texto],{type:"text/csv;charset=utf-8"}));
-            const link = document.createElement("a");link.href=url;link.download=`funilador-${externo?"cliente":"interno"}-${categoria}-${moeda}-${aba==="relatorios"?idiomaRelatorio:"pt-BR"}-${hojeBR()}.csv`;
+            const link = document.createElement("a");link.href=url;link.download=`funilador-${externo?"cliente":"interno"}-${categoria}-${moeda}-${aba==="relatorios"?idiomaRelatorio:regiaoInterface()==="en-US"?"en":"pt-BR"}-${hojeBR()}.csv`;
             document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
             toast.mostrar("sucesso", {titulo:"CSV preparado", mensagem:"O download dos registros foi solicitado."});
         } catch(e) {setErroExportacao(e instanceof Error ? e.message : "Não foi possível exportar");}
@@ -266,11 +267,11 @@ export function Financeiro() {
                     <Group className="ex-lancamento-topo" justify="space-between" align="start" wrap="wrap"><Stack gap={2} className={fin.identidade}><Text fw={600}>{item.marco}</Text><Text size="xs" c="dimmed">{item.projeto} · {item.cliente}</Text><Text size="xs" c="dimmed">{historico ? ui("Recebido em") : ui("Vencimento")}: {formatarPrazo(item.data)}</Text></Stack><Stack align="flex-end" gap={3} className="fc-valores-registro"><Text fw={700} td={item.anuladoEm ? "line-through" : undefined} c={item.anuladoEm ? "dimmed" : historico ? "green" : item.categoria === "atrasado" && Number(item.valor)>0 ? "red" : undefined}>{formatarValor(item.valor,item.moeda)}</Text>{historico&&item.moeda==="USD"&&<ValorAvaliacaoRecebimento dados={item} anulado={!!item.anuladoEm}/>} {!historico&&item.moeda==="USD"&&<Stack gap={2} align="flex-end"><Text fw={700} size="sm">{estimativaPendente===null?"—":formatarValor(estimativaPendente,"BRL")}</Text><Text size="xs" c={item.referenciaProjeto?.contingencia||estimativaPendente===null?"orange":"dimmed"}>{ui(estimativaPendente===null?"Sem referência cambial registrada":item.referenciaProjeto?.contingencia?"Estimativa de contingência — revisar":"Referência do projeto · estimativa")}</Text></Stack>}</Stack></Group>
                     <Group gap={5}>{historico ? <Badge color={item.anuladoEm ? "gray" : "green"} variant="light">{item.anuladoEm ? ui("Anulado") : ui("Recebido")}</Badge> : <><Badge color={item.categoria === "atrasado" && Number(item.valor)>0 ? "red" : "gray"} variant="light">{Number(item.valor)===0 ? ui("Sem saldo exigível") : ui(filtros.find(f=>f.value===item.categoria)?.label ?? item.categoria)}</Badge><Badge color="gray" variant="outline">{item.cobrancaIniciada ? ui("Cobrança iniciada") : ui("Cobrança não iniciada")}</Badge>{item.saldoDispensado && <Badge color="gray">{ui("Saldo dispensado")}</Badge>}{item.bloqueiaProgresso && Number(item.valor)>0 && <Badge color="orange">{ui("Aguardando pagamento")}</Badge>}</>}{item.arquivado && <Badge color="gray">{ui("Arquivado")}</Badge>}{(item.status==="cancelado" || item.projetoStatus==="cancelado") && <Badge color="gray">{ui("Cancelado")}</Badge>}</Group>
                     {!historico && <Text size="xs" c="dimmed">{ui("Valor do marco:")}{" "}{formatarValor(item.valorMarco,item.moeda)} {ui("· Recebido:")}{" "}{formatarValor(item.recebido,item.moeda)}</Text>}
-                    {expressivo&&percentual!==null&&<div className="fc-registro-progresso"><Group justify="space-between" gap="xs"><Text size="xs" c="dimmed">{ui("Proporção recebida do marco")}</Text><Text size="xs" fw={700}>{new Intl.NumberFormat("pt-BR",{maximumFractionDigits:1}).format(percentual)}%</Text></Group><div className="fc-registro-trilho" role="progressbar" aria-label={ui("Proporção recebida do marco")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentual}><motion.div initial={reduzir?false:{width:0}} animate={{width:`${percentual}%`}} transition={{duration:reduzir?0:.8,ease:"easeOut"}}/></div></div>}
-                    {!historico && item.ultimoLembrete && <Text size="xs" c="dimmed">{ui("Último lembrete:")}{" "}{new Date(item.ultimoLembrete).toLocaleString("pt-BR")}</Text>}
+                    {expressivo&&percentual!==null&&<div className="fc-registro-progresso"><Group justify="space-between" gap="xs"><Text size="xs" c="dimmed">{ui("Proporção recebida do marco")}</Text><Text size="xs" fw={700}>{new Intl.NumberFormat(regiaoInterface(),{maximumFractionDigits:1}).format(percentual)}%</Text></Group><div className="fc-registro-trilho" role="progressbar" aria-label={ui("Proporção recebida do marco")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentual}><motion.div initial={reduzir?false:{width:0}} animate={{width:`${percentual}%`}} transition={{duration:reduzir?0:.8,ease:"easeOut"}}/></div></div>}
+                    {!historico && item.ultimoLembrete && <Text size="xs" c="dimmed">{ui("Último lembrete:")}{" "}{new Date(item.ultimoLembrete).toLocaleString(regiaoInterface(), {timeZone:"America/Sao_Paulo"})}</Text>}
                     {historico&&item.moeda==="USD"&&!item.anuladoEm&&<RevisarCambioRecebimento id={item.id} onAtualizar={()=>{setRevisao(v=>v+1);atualizar();}}/>}
-                    {!historico&&item.moeda==="USD"&&<details className="fc-detalhes-discretos"><summary>{ui("Detalhes do câmbio")}</summary><Text size="xs" c="dimmed" mt={6}>{item.referenciaProjeto?`${ui("Referência cambial do projeto")}: ${item.referenciaProjeto.taxa} BRL/USD · ${item.referenciaProjeto.data} · ${ui(item.referenciaProjeto.fonte==="MANUAL"?"Cotação manual":"PTAX compra")}`:ui("Sem referência cambial registrada")}</Text></details>}
-                    {item.anuladoEm && <Text size="xs" c="dimmed">{ui("Anulado em")}{" "}{new Date(item.anuladoEm).toLocaleString("pt-BR")}</Text>}
+                    {!historico&&item.moeda==="USD"&&<details className="fc-detalhes-discretos"><summary>{ui("Detalhes do câmbio")}</summary><Text size="xs" c="dimmed" mt={6}>{item.referenciaProjeto?`${ui("Referência cambial do projeto")}: ${item.referenciaProjeto.taxa} BRL/USD · ${formatarPrazo(item.referenciaProjeto.data)} · ${ui(item.referenciaProjeto.fonte==="MANUAL"?"Cotação manual":"PTAX compra")}`:ui("Sem referência cambial registrada")}</Text></details>}
+                    {item.anuladoEm && <Text size="xs" c="dimmed">{ui("Anulado em")}{" "}{new Date(item.anuladoEm).toLocaleString(regiaoInterface(), {timeZone:"America/Sao_Paulo"})}</Text>}
                     <Group className="ex-lancamento-acoes" gap={5} justify="space-between" wrap="wrap">
                         <Button className="funilador-abrir-cartao" size="compact-xs" variant="subtle" onClick={()=>abrir(item)}>{ui("Abrir marco")}</Button>
                         <Menu position="bottom-end" withinPortal shadow="md">
