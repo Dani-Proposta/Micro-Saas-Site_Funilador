@@ -5,7 +5,7 @@ import { chavePublicaPush, endpointPushValido, lerInscricaoPush, enviarPush } fr
 import type { InscricaoPush } from "./push.ts";
 
 type Limitar = (chave: string, limite: number) => void;
-type Registro = InscricaoPush & {id: string};
+type Registro = InscricaoPush & {id: string; idioma: string};
 
 // Montar depois de exigirConta; nenhuma identidade é aceita no corpo da requisição.
 export function criarRotasPush(limitar: Limitar) {
@@ -69,11 +69,12 @@ export function criarRotasPush(limitar: Limitar) {
         const endpoint: unknown = req.body?.endpoint;
         if (!endpointPushValido(endpoint)) {res.status(400).json({erro:"Inscrição inválida"}); return;}
         try {
-            const r = await pool.query<Registro>(`SELECT p.id,p.endpoint,p.p256dh,p.auth FROM inscricoes_push p JOIN "session" s ON s.id = p.sessao_id
+            const r = await pool.query<Registro>(`SELECT p.id,p.endpoint,p.p256dh,p.auth,COALESCE(cfg.idioma, 'pt-BR') AS idioma FROM inscricoes_push p JOIN "session" s ON s.id = p.sessao_id
+                LEFT JOIN public.usuarios_configuracoes cfg ON cfg.usuario_id = s."userId"
                 WHERE p.sessao_id = $1 AND p.endpoint = $2 AND s."userId" = $3 AND s."expiresAt" > clock_timestamp()`, [res.locals.sessaoId,endpoint,res.locals.usuarioId]);
             const inscricao = r.rows[0];
             if (!inscricao) {res.status(404).json({erro:"Ative as notificações neste dispositivo"}); return;}
-            const resultado = await enviarPush(inscricao);
+            const resultado = await enviarPush(inscricao, "novidade", inscricao.idioma);
             if (resultado === "expirado") {
                 await pool.query(`DELETE FROM inscricoes_push WHERE id = $1 AND sessao_id = $2 AND endpoint = $3 AND p256dh = $4 AND auth = $5`, [inscricao.id,res.locals.sessaoId,inscricao.endpoint,inscricao.p256dh,inscricao.auth]);
                 res.status(410).json({erro:"Inscrição expirada. Ative novamente."}); return;

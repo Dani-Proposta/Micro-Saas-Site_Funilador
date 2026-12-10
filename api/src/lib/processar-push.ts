@@ -54,11 +54,12 @@ async function processar() {
         for (let j = 0; j < destinos.rows.length; j += 5) {
             await Promise.all(destinos.rows.slice(j, j + 5).map(async (d) => {
                 // Revalida inscrição e sessão imediatamente antes da entrega.
-                const atual = await pool.query(`SELECT 1 FROM public.inscricoes_push p JOIN public.session s ON s.id = p.sessao_id
+                const atual = await pool.query<{idioma: string}>(`SELECT COALESCE(cfg.idioma, 'pt-BR') AS idioma FROM public.inscricoes_push p JOIN public.session s ON s.id = p.sessao_id
+                    LEFT JOIN public.usuarios_configuracoes cfg ON cfg.usuario_id = s."userId"
                     WHERE p.id = $1 AND p.sessao_id = $2 AND p.endpoint = $3 AND p.p256dh = $4 AND p.auth = $5
                         AND s."expiresAt" > clock_timestamp()`, [d.id, d.sessao_id, d.endpoint, d.p256dh, d.auth]);
                 if (!atual.rows.length) return;
-                const status = await enviarPush(d, categoria);
+                const status = await enviarPush(d, categoria, atual.rows[0]?.idioma);
                 if (status === 'expirado') await pool.query(`DELETE FROM public.inscricoes_push WHERE id = $1 AND sessao_id = $2 AND endpoint = $3 AND p256dh = $4 AND auth = $5`, [d.id,d.sessao_id,d.endpoint,d.p256dh,d.auth]);
             }));
         }

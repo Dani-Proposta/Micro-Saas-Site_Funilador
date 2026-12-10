@@ -10,9 +10,9 @@
 - C01: formatação PT-BR/en-US, fuso financeiro brasileiro, datas ISO e idioma da exportação. Validação local reportada pela desenvolvedora.
 - Migrações 0008–0015: idioma, moedas, referências, contratos, recebimentos, modo de avaliação, solicitações e preferência inicial.
 
-### Limites conhecidos
+- Notificações push PT-BR/EN conforme preferência da conta destinatária; payloads antigos ou sem idioma mantêm fallback PT-BR.
 
-- Notificações push do sistema operacional ainda usam textos PT-BR (`web/public/sw.js`).
+### Limites conhecidos
 - PTAX não prova conversão real; tarifas, rentabilidade, despesas, fiscal, PDF e XLSX não fazem parte desta entrega.
 - CSV limitado a 10.000 registros por exportação; dividir períodos quando necessário.
 - Limitador de acesso em memória por instância; manter a topologia de produção prevista e revisar antes de escalar.

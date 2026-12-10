@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const source=readFileSync(new URL('../public/sw.js',import.meta.url),'utf8');
+function worker(){const handlers={},calls=[];const self={addEventListener:(n,fn)=>handlers[n]=fn,registration:{showNotification:(title,opts)=>{calls.push({title,...opts});return Promise.resolve();}}};const ctx=vm.createContext({self});vm.runInContext(source,ctx);return {ctx,calls,async push(data){let p;handlers.push({data,waitUntil:v=>p=v});await p;return calls.at(-1);}};}
+test('all 15 categories localized and nonempty',async()=>{const w=worker();const keys=vm.runInContext('Object.keys(avisos)',w.ctx);assert.equal(keys.length,15);assert.deepEqual(Array.from(keys),Array.from(vm.runInContext('Object.keys(avisosEn)',w.ctx)));for(const categoria of keys){const pt=await w.push({json:()=>({categoria,idioma:'pt-BR'})});const en=await w.push({json:()=>({categoria,idioma:'en'})});assert.equal(pt.lang,'pt-BR');assert.equal(en.lang,'en-US');assert.notEqual(pt.title,en.title);assert.notEqual(pt.body,en.body);assert.equal(en.tag,pt.tag);assert.ok(en.body);}});
+test('old, invalid and missing payloads use safe fallback',async()=>{const w=worker();for(const data of [undefined,{json(){throw Error();}},{json:()=>({categoria:'__proto__',idioma:'xx'})}]){const n=await w.push(data);assert.equal(n.title,'Você tem uma novidade!');assert.equal(n.lang,'pt-BR');}assert.equal((await w.push({json:()=>({categoria:'nova_mensagem'})})).title,'Nova mensagem');});
+test('test and unknown category honor English without leaking input',async()=>{const w=worker();const n=await w.push({json:()=>({categoria:'secret',idioma:'en',title:'private',body:'private'})});assert.equal(n.title,'You have an update!');assert.ok(!JSON.stringify(n).includes('private'));});
